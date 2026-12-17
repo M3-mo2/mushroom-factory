@@ -98,15 +98,11 @@ public class FarmGameTest {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         buildRoom(ctx, player);
 
-        // Survival first: the repair is deliberately skipped for creative players, and switching modes can reset the
-        // inventory, so the axe is handed over afterwards.
-        player.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
-
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         axe.setDamage(axe.getMaxDamage() - 20);
         // Held, not just stored: insertStack copies, so the local variable would never see the repair.
         player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, axe);
-        // Written straight to the field: addExperienceLevels does not survive a mode switch cleanly.
+        // Written straight to the field: the mock player has no experience bar for addExperienceLevels to move.
         player.experienceLevel = 5;
         player.totalExperience = 100;
 

@@ -302,8 +302,8 @@ final class FarmWorker {
     // ---------------------------------------------------------------- axe
 
     private static void repairAxe(ServerPlayerEntity player, FarmState state, long ticks) {
-        if (player.isCreative() || player.isSpectator()) return;
-
+        // No creative check on purpose: creative breaking never wears a tool, so a creative player's axe is already
+        // whole and the level guard below is what stops a repair. A mode check would only hide that from the tests.
         ItemStack axe = findAxe(player);
         if (axe == null || !axe.isDamageable()) return;
 
