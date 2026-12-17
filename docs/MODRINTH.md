@@ -7,7 +7,7 @@ One keypress turns the ground around you into a working brown-mushroom farm: it 
 - **One switch.** Press **B** (rebindable under Controls → Misc) or run `/mf toggle`. The action bar confirms on/off.
 - **Planting.** Places brown mushrooms on dirt, coarse dirt, grass, podzol or mycelium, keeping three sites planted by default. Ordinary soil needs block light below 13; mycelium and podzol grow in any light.
 - **Bone meal.** Right-clicks a planted brown mushroom through the vanilla item-use path, so huge-mushroom growth succeeds or fails exactly as it does by hand.
-- **Harvesting.** Breaks `brown_mushroom_block` within radius using the real vanilla drop table with your axe as the tool, up to 12 blocks per pass. The axe takes its normal 1 durability per block.
+- **Harvesting.** Breaks `brown_mushroom_block` and `mushroom_stem` (the trunk goes with the cap) within radius using the real vanilla drop table with your axe as the tool, up to 6 blocks per pass. The axe takes its normal 1 durability per block.
 - **Chest deposit.** Moves mushroom loot into the nearest chest in radius every 20 cycles, or as soon as your inventory holds 24 mushroom items.
 - **Restock.** Pulls bone meal and brown mushrooms back out of that same chest when you run out.
 - **Axe repair.** Spends 1 experience level to restore 25% of the axe's maximum durability, and only when more than 15% is already gone. No anvil, no mending book.
@@ -54,7 +54,7 @@ The farm acts once every 5 ticks (four times a second) and does one thing per pa
 | `/mf toggle` | Same as the keybind |
 | `/mf on` / `/mf off` | Switch the farm on or off explicitly |
 | `/mf status` | Show radius, repair, deposit and plant target |
-| `/mf radius <2-16>` | Set how far from you the farm looks (default 6) |
+| `/mf radius <2-8>` | Set how far from you the farm looks (default 6) |
 | `/mf repair on\|off` | Enable or disable experience-for-durability repair |
 | `/mf deposit on\|off` | Enable or disable moving loot into the chest |
 | `/mf help` | Short command reminder |
@@ -64,7 +64,7 @@ All commands act on the player who runs them. No operator permission is needed.
 ## Behaviour notes
 
 - **Radius** re-centres on you every cycle. Standing still keeps the farm in one place; walking slowly moves it with you.
-- **Harvest cap** is 12 blocks per pass, which is one huge-mushroom cap in a single sweep without a visible freeze.
+- **Harvest cap** is 6 blocks per pass, which is one huge-mushroom cap in a single sweep without a visible freeze.
 - **Repair economics:** 1 level buys 25% of the axe's maximum durability. A diamond axe (1561 durability) regains 390 durability per level. With repair on and no levels left, the action bar says so instead of stalling silently.
 - **Brown mushrooms only.** The farm plants and harvests brown mushrooms and `brown_mushroom_block`; it never plants red mushrooms and never touches your builds.
 - **Deposits are mushroom items only.** Bone meal, axes, tools and everything else stay in your inventory.

@@ -103,6 +103,7 @@ public class FarmGameTest {
         // Held, not just stored: insertStack copies, so the local variable would never see the repair.
         player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, axe);
         // Written straight to the field: a creative mock player has no experience bar for addExperienceLevels to move.
+        player.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
         player.experienceLevel = 5;
         player.totalExperience = 100;
 
@@ -129,7 +130,8 @@ public class FarmGameTest {
         BlockPos chestPos = center.add(2, 1, 0);
         world.setBlockState(chestPos, Blocks.CHEST.getDefaultState());
 
-        player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM_BLOCK, 32));
+        player.getInventory().setSelectedSlot(0);
+        player.getInventory().setStack(9, new ItemStack(Items.BROWN_MUSHROOM_BLOCK, 32));
 
         FarmState state = new FarmState(player.getUuid());
         state.radius = 5;

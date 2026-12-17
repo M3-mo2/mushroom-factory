@@ -61,7 +61,7 @@ Press **B**. The action bar says `[Farm] ON`. Press again to stop.
 | `/mf toggle` | same as the key |
 | `/mf on` / `/mf off` | explicit |
 | `/mf status` | shows radius, repair, deposit and plant target |
-| `/mf radius <2-16>` | how far from you the farm looks (default 6) |
+| `/mf radius <2-8>` | how far from you the farm looks (default 6) |
 | `/mf repair on\|off` | experience-for-durability |
 | `/mf deposit on\|off` | move loot into the chest |
 | `/mf help` | short reminder |
@@ -70,11 +70,13 @@ Press **B**. The action bar says `[Farm] ON`. Press again to stop.
 
 - **Radius** is measured from the block you are standing on, and it re-centres every cycle: walking slowly moves
   the farm with you, standing still keeps it put.
-- **Harvest limit** of 12 blocks per pass keeps a huge-mushroom cap from freezing the server tick.
+- **Harvest limit** of 6 blocks per pass keeps a huge-mushroom cap from freezing the server tick, and the
+  mushroom trunk is broken with its cap - a leftover trunk would block that column forever.
 - **Repair economics**: 1 level for 25% of the axe. A diamond axe (1561 durability) is 390 durability per level.
   With `repair on` and no levels it says so in the action bar instead of silently stalling.
 - **It only ever breaks `brown_mushroom_block`** — not red mushrooms, not your builds.
-- **It only deposits mushroom items.** Bone meal, axes, and everything else stay in your inventory.
+- **It only deposits brown mushroom loot.** Bone meal, red mushrooms, axes and everything else stay in your
+  inventory, and the slot you are holding is never touched.
 - **The farm is per player** and session-scoped: the switch resets when the server restarts. The command is the
   source of truth.
 - If any single action throws, that player's farm turns itself off and logs the stack trace rather than
@@ -82,13 +84,14 @@ Press **B**. The action bar says `[Farm] ON`. Press again to stop.
 
 ## Verified, not assumed
 
-The repo ships four **game tests** that run inside a real Minecraft server (`./gradlew runGametest`), and they
+The repo ships four **game tests** of its own that run inside a real Minecraft server (`./gradlew runGametest`), and they
 pass on 1.21.11:
 
 | Test | What it proves |
 |---|---|
 | `plants_brown_mushrooms_on_dark_ground` | with mushrooms in the inventory and a dark 9x9 dirt room, the worker places a mushroom |
 | `repairs_the_axe_with_experience` | a nearly-broken diamond axe regains durability and the player loses one level |
+| `harvests_the_trunk_with_the_cap` | a mushroom trunk is broken with its cap, so the planting column stays usable |
 | `puts_loot_into_the_nearest_chest` | 32 mushroom blocks leave the inventory and land in the chest |
 | *(vanilla)* | the gametest harness itself |
 
