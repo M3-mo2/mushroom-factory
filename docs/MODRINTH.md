@@ -5,7 +5,7 @@ One keypress turns the ground around you into a working brown-mushroom farm: it 
 ## Features
 
 - **One switch.** Press **B** (rebindable under Controls → Misc) or run `/mf toggle`. The action bar confirms on/off.
-- **Planting.** Places brown mushrooms on dirt, coarse dirt, grass, podzol or mycelium where block light is below 13, keeping three sites planted by default.
+- **Planting.** Places brown mushrooms on dirt, coarse dirt, grass, podzol or mycelium, keeping three sites planted by default. Ordinary soil needs block light below 13; mycelium and podzol grow in any light.
 - **Bone meal.** Right-clicks a planted brown mushroom through the vanilla item-use path, so huge-mushroom growth succeeds or fails exactly as it does by hand.
 - **Harvesting.** Breaks `brown_mushroom_block` within radius using the real vanilla drop table with your axe as the tool, up to 12 blocks per pass. The axe takes its normal 1 durability per block.
 - **Chest deposit.** Moves mushroom loot into the nearest chest in radius every 20 cycles, or as soon as your inventory holds 24 mushroom items.
@@ -31,7 +31,7 @@ Server and client install the same jar. The automation runs server-side; the key
 3. Put `mushroom-factory-1.0.0.jar` in the same `mods/` folder.
 4. Launch the game, then check **Options → Controls → Key Binds → Miscellaneous** and confirm **Mushroom Farm (on/off)** is bound to **B**. Rebind it if B is already taken.
 
-For a server, drop the same jar and Fabric API into the server's `mods/` folder. Players who only want the keybind need the jar on their client too; `/mf` works from the server side alone.
+For a server, drop the same jar and Fabric API into the server's `mods/` folder. The jar on the server provides the automation and `/mf`; the jar on a client provides the B keybind.
 
 ## How to use
 
@@ -68,7 +68,7 @@ All commands act on the player who runs them. No operator permission is needed.
 - **Repair economics:** 1 level buys 25% of the axe's maximum durability. A diamond axe (1561 durability) regains 390 durability per level. With repair on and no levels left, the action bar says so instead of stalling silently.
 - **Brown mushrooms only.** The farm plants and harvests brown mushrooms and `brown_mushroom_block`; it never plants red mushrooms and never touches your builds.
 - **Deposits are mushroom items only.** Bone meal, axes, tools and everything else stay in your inventory.
-- **Growth is vanilla.** On dirt and stone, mushrooms need block light below 13. A lit, roofed room will not grow anything.
+- **Growth is vanilla.** Dirt, coarse dirt and grass need block light below 13, so a lit roofed room on ordinary soil grows nothing. Mycelium and podzol are the exception and grow mushrooms in any light.
 - **Session-scoped.** The on/off switch and settings reset when the server restarts; the command is the source of truth. `/mf status` tells you the current state at any time.
 - **Failures are contained.** If an action throws, that player's farm turns itself off, the server log gets the stack trace, and the action bar tells the player.
 
@@ -78,7 +78,7 @@ All commands act on the player who runs them. No operator permission is needed.
 - Red mushrooms are not planted. They may be stored if they end up in your inventory, but the farm will not grow them.
 - There is no config file. Radius and the repair/deposit switches live in the session and are set with `/mf`.
 - A double chest is two inventories; loot fills the half nearest to you first.
-- The farm is designed for a standing player. It does not pathfind, mine, or follow you across terrain.
+- The farm is designed for a standing player. It does not pathfind or follow you across terrain; it works from where you stand.
 
 ## FAQ
 
@@ -86,7 +86,7 @@ All commands act on the player who runs them. No operator permission is needed.
 Yes. The automation is server-side and runs for every player with the mod active. Install the jar on the server; clients need it only for the B keybind.
 
 **Will it work in the Nether or on mycelium?**
-Mycelium is one of the supported blocks. Light rules still apply, and block light below 13 is required wherever vanilla requires it.
+Yes, if you can grow there by hand. Mycelium and podzol accept mushrooms in any light; dirt, coarse dirt and grass still need block light below 13.
 
 **Why did my axe stop repairing?**
 Repair only triggers when the axe has lost more than 15% of its durability and you have at least one experience level. Check `/mf status` to confirm repair is on, and check your level bar.
