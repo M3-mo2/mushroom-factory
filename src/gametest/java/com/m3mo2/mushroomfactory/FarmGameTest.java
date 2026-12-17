@@ -98,17 +98,21 @@ public class FarmGameTest {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         buildRoom(ctx, player);
 
+        // Survival first: the repair is deliberately skipped for creative players, and switching modes can reset the
+        // inventory, so the axe is handed over afterwards.
+        player.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         axe.setDamage(axe.getMaxDamage() - 20);
         // Held, not just stored: insertStack copies, so the local variable would never see the repair.
         player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, axe);
-        // Written straight to the field: a creative mock player has no experience bar for addExperienceLevels to move.
-        player.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+        // Written straight to the field: addExperienceLevels does not survive a mode switch cleanly.
         player.experienceLevel = 5;
         player.totalExperience = 100;
 
         int before = axe.getDamage();
         int levelsBefore = player.experienceLevel;
+        boolean damagedOnEntry = axe.getDamage() > axe.getMaxDamage() * 0.15f;
 
         FarmState state = new FarmState(player.getUuid());
         state.radius = 4;
@@ -116,8 +120,10 @@ public class FarmGameTest {
 
         FarmWorker.step(player, state, 0L);
 
-        ctx.assertTrue(axe.getDamage() < before, "the axe was not repaired");
-        ctx.assertTrue(player.experienceLevel < levelsBefore, "no experience level was spent");
+        ctx.assertTrue(axe.getDamage() < before, "the axe was not repaired (damage " + before + " -> " + axe.getDamage()
+                + ", threshold met=" + damagedOnEntry + ", levels=" + levelsBefore + " -> " + player.experienceLevel + ")");
+        ctx.assertTrue(player.experienceLevel < levelsBefore, "no experience level was spent (levels "
+                + levelsBefore + " -> " + player.experienceLevel + ")");
         ctx.complete();
     }
 
