@@ -7,6 +7,9 @@
   "entrypoints": {
     "fabric-gametest": [
       "com.m3mo2.mushroomfactory.FarmGameTest"
+    ],
+    "fabric-client-gametest": [
+      "com.m3mo2.mushroomfactory.ToggleKeyClientTest"
     ]
   },
   "depends": {

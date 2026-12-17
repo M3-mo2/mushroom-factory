@@ -30,7 +30,7 @@ fabricApi {
         createSourceSet = true
         modId = "mushroomfactory-gametest"
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
         eula = true
     }
 }

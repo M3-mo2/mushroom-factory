@@ -16,6 +16,59 @@ import net.minecraft.util.math.BlockPos;
  */
 public class FarmGameTest {
 
+
+    /**
+     * The keybind sends exactly {@code /mf toggle}. Running that through the real command dispatcher is as close to a
+     * keypress as a server-side test can get, and it covers the whole chain: command registration, permission
+     * handling, the state flip and the feedback line.
+     */
+    @GameTest(maxTicks = 100)
+    public void theToggleCommandTheKeySendsFlipsTheFarm(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+        buildRoom(ctx, player);
+
+        FarmState state = FarmManager.state(player);
+        state.enabled = false;
+
+        ctx.assertTrue(dispatch(ctx, player, "mf toggle") > 0, "the command the keybind sends did not run");
+        ctx.assertTrue(FarmManager.state(player).enabled, "/mf toggle did not switch the farm on");
+
+        dispatch(ctx, player, "mf toggle");
+        ctx.assertTrue(!FarmManager.state(player).enabled, "a second /mf toggle did not switch it off");
+
+        dispatch(ctx, player, "mf on");
+        ctx.assertTrue(FarmManager.state(player).enabled, "/mf on did not switch the farm on");
+
+        dispatch(ctx, player, "mf off");
+        ctx.assertTrue(!FarmManager.state(player).enabled, "/mf off did not switch the farm off");
+
+        ctx.complete();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void theRadiusCommandClampsAndApplies(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+
+        dispatch(ctx, player, "mf radius 5");
+        ctx.assertTrue(FarmManager.state(player).radius == 5, "radius 5 was not applied, got " + FarmManager.state(player).radius);
+
+        int rejected = dispatch(ctx, player, "mf radius 40");
+        ctx.assertTrue(rejected <= 0, "radius 40 should be rejected by the argument bounds, got " + rejected);
+        ctx.assertTrue(FarmManager.state(player).radius == 5, "a rejected radius changed the state");
+
+        ctx.complete();
+    }
+
+    /** Runs a command exactly as the client would, through the server's own dispatcher. */
+    private static int dispatch(TestContext ctx, ServerPlayerEntity player, String command) {
+        try {
+            return ctx.getWorld().getServer().getCommandManager().getDispatcher()
+                    .execute(command, player.getCommandSource());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return -1;
+        }
+    }
+
     /** Builds a small dark room around the mock player: dirt floor, air, and a stone roof that kills sky light. */
     private static BlockPos buildRoom(TestContext ctx, ServerPlayerEntity player) {
         ServerWorld world = ctx.getWorld();
