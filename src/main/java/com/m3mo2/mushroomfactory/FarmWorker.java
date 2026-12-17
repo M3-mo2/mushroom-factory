@@ -5,8 +5,8 @@ import java.util.List;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ChestBlock;
 import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.BoneMealItem;
@@ -28,12 +28,13 @@ import net.minecraft.util.math.Vec3d;
  * exactly what a player standing there with the item in hand would get - no hand-rolled growth rules to drift out of
  * sync with the game.
  *
- * <p>One worker cycle does one kind of work, cheapest first: repair, harvest, grow, plant, then (occasionally) store
- * and restock. A cycle that already harvested does not also bone-meal, so the farm cannot fight itself.
+ * <p>One cycle does one kind of work, cheapest first: repair, harvest, plant while below the target, otherwise grow.
+ * Every block edit is checked against {@code canEntityModifyAt}, so spawn protection and claim mods are respected the
+ * same way they are for a player.
  */
 final class FarmWorker {
-    /** Blocks broken per cycle. Twelve is a whole huge-mushroom cap in one pass without a visible freeze. */
-    private static final int HARVEST_PER_CYCLE = 12;
+    /** Blocks broken per cycle. A huge mushroom is a cap plus a trunk; six per pass keeps the tick smooth. */
+    private static final int HARVEST_PER_CYCLE = 6;
 
     /** Experience levels are precious; one level buys a quarter of the axe. */
     private static final int REPAIR_LEVEL_COST = 1;
@@ -41,6 +42,9 @@ final class FarmWorker {
 
     /** Fraction of the axe's durability that has to be gone before a level is spent. */
     private static final float REPAIR_THRESHOLD = 0.15f;
+
+    /** A chest has to be this close to be used; anything further is somebody else's chest. */
+    private static final double CHEST_REACH = 6.0;
 
     private FarmWorker() {
     }
@@ -55,35 +59,50 @@ final class FarmWorker {
         if (state.autoRepair) repairAxe(player, state, ticks);
 
         int harvested = harvest(world, player, center, state);
-        int grown = harvested == 0 ? boneMealOne(world, player, center, state, ticks) : 0;
-        int planted = harvested == 0 && grown == 0 ? plantOne(world, player, center, state, ticks) : 0;
 
-        if (state.autoDeposit && (state.cycles % 20 == 0 || countMushroomItems(player) >= 24)) {
+        int planted = 0;
+        int grown = 0;
+        if (harvested == 0) {
+            // Plant first while the farm is short of sites, otherwise grow what is already planted.
+            if (countPlanted(world, center, state.radius) < state.targetPlants) {
+                planted = plantOne(world, player, center, state, ticks);
+            } else {
+                grown = boneMealOne(world, player, center, state);
+            }
+        }
+
+        if (state.autoDeposit && (state.cycles % 20 == 0 || countLoot(player) >= 24)) {
             deposit(world, player, center, state);
         }
 
         if (harvested == 0 && grown == 0 && planted == 0) {
-            restock(world, center, player, state);
+            restock(world, player, center, state);
         }
     }
 
     // ---------------------------------------------------------------- harvest
 
     private static int harvest(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state) {
-        List<BlockPos> caps = new ArrayList<>();
+        List<BlockPos> targets = new ArrayList<>();
         for (BlockPos pos : BlockPos.iterateOutwards(center, state.radius, 4, state.radius)) {
-            if (caps.size() >= HARVEST_PER_CYCLE) break;
-            if (world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM_BLOCK)) caps.add(pos.toImmutable());
+            if (targets.size() >= HARVEST_PER_CYCLE) break;
+
+            if (!isMushroomPart(world.getBlockState(pos))) continue;
+            if (!world.canEntityModifyAt(player, pos)) continue;
+
+            targets.add(pos.toImmutable());
         }
 
-        if (caps.isEmpty()) return 0;
+        if (targets.isEmpty()) return 0;
 
-        ItemStack tool = findAxe(player);
         int broken = 0;
-        for (BlockPos pos : caps) {
+        for (BlockPos pos : targets) {
             BlockState blockState = world.getBlockState(pos);
-            if (!blockState.isOf(Blocks.BROWN_MUSHROOM_BLOCK)) continue;
+            if (!isMushroomPart(blockState)) continue;
+            if (!world.canEntityModifyAt(player, pos)) continue;
 
+            // Re-resolved every block: an axe that broke on the previous block must not harvest the rest for free.
+            ItemStack tool = findAxe(player);
             BlockEntity blockEntity = world.getBlockEntity(pos);
             List<ItemStack> drops = net.minecraft.block.Block.getDroppedStacks(blockState, world, pos, blockEntity, player, tool);
             if (!world.breakBlock(pos, false)) continue;
@@ -91,7 +110,8 @@ final class FarmWorker {
             for (ItemStack drop : drops) give(player, drop);
             if (tool != null && tool.isDamageable()) {
                 // The vanilla damage path, so an axe that runs out actually breaks instead of going negative.
-                tool.damage(1, world, player, item -> player.sendEquipmentBreakStatus(item, net.minecraft.entity.EquipmentSlot.MAINHAND));
+                tool.damage(1, world, player, item -> {
+                });
             }
             broken++;
         }
@@ -99,17 +119,23 @@ final class FarmWorker {
         return broken;
     }
 
+    /** Cap or trunk: a huge brown mushroom is both, and leaving the trunk behind retires the planting site. */
+    private static boolean isMushroomPart(BlockState state) {
+        return state.isOf(Blocks.BROWN_MUSHROOM_BLOCK) || state.isOf(Blocks.MUSHROOM_STEM);
+    }
+
     // ---------------------------------------------------------------- grow
 
-    private static int boneMealOne(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state, long ticks) {
-        ItemStack boneMeal = findItem(player, Items.BONE_MEAL);
-        if (boneMeal == null) {
-            say(player, state, ticks, "no bone meal - waiting for the chest to refill");
-            return 0;
-        }
+    private static int boneMealOne(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state) {
+        if (findItem(player, Items.BONE_MEAL) == null) return 0;
 
         for (BlockPos pos : BlockPos.iterateOutwards(center, state.radius, 4, state.radius)) {
             if (!world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM)) continue;
+            if (!world.canEntityModifyAt(player, pos)) continue;
+
+            // A huge mushroom needs room for its trunk. Vanilla consumes the bone meal even when growth fails, so
+            // using it under a low ceiling is a silent four-per-second drain that grows nothing.
+            if (!world.getBlockState(pos.up()).isAir() || !world.getBlockState(pos.up(2)).isAir()) continue;
 
             ItemStack use = new ItemStack(Items.BONE_MEAL, 1);
             ItemPlacementContext context = new ItemPlacementContext(player, Hand.MAIN_HAND, use, hit(pos, Direction.UP));
@@ -129,10 +155,7 @@ final class FarmWorker {
     // ---------------------------------------------------------------- plant
 
     private static int plantOne(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state, long ticks) {
-        if (countPlanted(world, center, state.radius) >= state.targetPlants) return 0;
-
-        ItemStack mushrooms = findItem(player, Items.BROWN_MUSHROOM);
-        if (mushrooms == null) {
+        if (findItem(player, Items.BROWN_MUSHROOM) == null) {
             say(player, state, ticks, "no brown mushrooms left - check the chest");
             return 0;
         }
@@ -140,9 +163,10 @@ final class FarmWorker {
         for (BlockPos support : BlockPos.iterateOutwards(center, state.radius, 3, state.radius)) {
             BlockPos above = support.up();
             if (!world.getBlockState(above).isAir()) continue;
+            if (!world.canEntityModifyAt(player, support)) continue;
 
             BlockState ground = world.getBlockState(support);
-            if (!isPlantableGround(ground)) continue;
+            if (!ground.isOpaqueFullCube()) continue;
 
             // Vanilla only asks for darkness on ordinary soil: mycelium and podzol grow mushrooms in full light.
             if (!growsInAnyLight(ground) && world.getLightLevel(above) >= 13) continue;
@@ -165,14 +189,6 @@ final class FarmWorker {
         return state.isOf(Blocks.MYCELIUM) || state.isOf(Blocks.PODZOL);
     }
 
-    private static boolean isPlantableGround(BlockState state) {
-        return state.isOf(Blocks.DIRT)
-                || state.isOf(Blocks.COARSE_DIRT)
-                || state.isOf(Blocks.GRASS_BLOCK)
-                || state.isOf(Blocks.PODZOL)
-                || state.isOf(Blocks.MYCELIUM);
-    }
-
     private static int countPlanted(ServerWorld world, BlockPos center, int radius) {
         int n = 0;
         for (BlockPos pos : BlockPos.iterateOutwards(center, radius, 3, radius)) {
@@ -185,11 +201,15 @@ final class FarmWorker {
     // ---------------------------------------------------------------- chest
 
     private static void deposit(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state) {
-        Inventory chest = nearestChest(world, center, state.radius);
+        Inventory chest = chest(world, player, center, state);
         if (chest == null) return;
 
         PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.size(); slot++) {
+        int selected = inventory.getSelectedSlot();
+
+        for (int slot = 0; slot < PlayerInventory.MAIN_SIZE; slot++) {
+            if (slot == selected) continue; // never pull the stack the player is holding mid-swing
+
             ItemStack stack = inventory.getStack(slot);
             if (!isLoot(stack)) continue;
 
@@ -198,10 +218,10 @@ final class FarmWorker {
         }
     }
 
-    private static void restock(ServerWorld world, BlockPos center, ServerPlayerEntity player, FarmState state) {
+    private static void restock(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state) {
         if (findItem(player, Items.BONE_MEAL) != null && findItem(player, Items.BROWN_MUSHROOM) != null) return;
 
-        Inventory chest = nearestChest(world, center, state.radius);
+        Inventory chest = chest(world, player, center, state);
         if (chest == null) return;
 
         PlayerInventory inventory = player.getInventory();
@@ -215,11 +235,14 @@ final class FarmWorker {
         }
     }
 
-    /** Merges into the target inventory, first into matching stacks, then into empty (or valid) slots. */
+    /** Merges into the target inventory: matching stacks first, then empty slots the player can actually reach. */
     private static ItemStack insert(Inventory target, ItemStack stack) {
         ItemStack rest = stack.copy();
 
-        for (int i = 0; i < target.size() && !rest.isEmpty(); i++) {
+        // A player inventory's slot count includes armour, offhand, body and saddle; filling those loses the item.
+        int limit = target instanceof PlayerInventory ? PlayerInventory.MAIN_SIZE : target.size();
+
+        for (int i = 0; i < limit && !rest.isEmpty(); i++) {
             ItemStack existing = target.getStack(i);
             if (existing.isEmpty() || !ItemStack.areItemsAndComponentsEqual(existing, rest)) continue;
 
@@ -232,7 +255,7 @@ final class FarmWorker {
             target.setStack(i, existing);
         }
 
-        for (int i = 0; i < target.size() && !rest.isEmpty(); i++) {
+        for (int i = 0; i < limit && !rest.isEmpty(); i++) {
             if (!target.getStack(i).isEmpty()) continue;
             if (!target.isValid(i, rest)) continue;
 
@@ -243,27 +266,44 @@ final class FarmWorker {
         return rest;
     }
 
-    private static Inventory nearestChest(ServerWorld world, BlockPos center, int radius) {
-        Inventory best = null;
-        double bestDistance = Double.MAX_VALUE;
-
-        for (BlockPos pos : BlockPos.iterateOutwards(center, radius, 3, radius)) {
-            BlockEntity blockEntity = world.getBlockEntity(pos);
-            if (!(blockEntity instanceof ChestBlockEntity chest)) continue;
-
-            double distance = center.getSquaredDistance(pos);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = chest;
-            }
+    /**
+     * The chest this farm uses. The position is cached in the player's state: a radius sweep through
+     * {@code getBlockEntity} is the most expensive thing the worker can do, and it needs the answer twice a cycle.
+     */
+    private static Inventory chest(ServerWorld world, ServerPlayerEntity player, BlockPos center, FarmState state) {
+        if (state.chestPos != null) {
+            Inventory cached = inventoryAt(world, player, state.chestPos);
+            if (cached != null) return cached;
+            state.chestPos = null;
         }
 
-        return best;
+        for (BlockPos pos : BlockPos.iterateOutwards(center, state.radius, 3, state.radius)) {
+            Inventory found = inventoryAt(world, player, pos);
+            if (found == null) continue;
+
+            state.chestPos = pos.toImmutable();
+            return found;
+        }
+
+        return null;
+    }
+
+    private static Inventory inventoryAt(ServerWorld world, ServerPlayerEntity player, BlockPos pos) {
+        if (player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) > CHEST_REACH * CHEST_REACH) return null;
+
+        BlockState blockState = world.getBlockState(pos);
+        if (!(blockState.getBlock() instanceof ChestBlock chestBlock)) return null;
+        if (ChestBlock.isChestBlocked(world, pos)) return null;
+
+        // A double chest is one inventory through ChestBlock; asking the block entity alone only ever fills one half.
+        return ChestBlock.getInventory(chestBlock, blockState, world, pos, true);
     }
 
     // ---------------------------------------------------------------- axe
 
     private static void repairAxe(ServerPlayerEntity player, FarmState state, long ticks) {
+        if (player.isCreative() || player.isSpectator()) return;
+
         ItemStack axe = findAxe(player);
         if (axe == null || !axe.isDamageable()) return;
 
@@ -273,23 +313,26 @@ final class FarmWorker {
         if (axe.getDamage() < axe.getMaxDamage() * REPAIR_THRESHOLD) return;
 
         if (player.experienceLevel < REPAIR_LEVEL_COST) {
-            say(player, state, ticks, "axe is wearing out and there are no experience levels to spend");
+            if (!state.warnedNoXp) {
+                state.warnedNoXp = true;
+                player.sendMessage(Text.literal("[Farm] axe is wearing out and there are no experience levels to spend"), true);
+            }
             return;
         }
 
         player.addExperienceLevels(-REPAIR_LEVEL_COST);
         int repaired = Math.min(missing, Math.max(1, (int) (axe.getMaxDamage() * REPAIR_FRACTION)));
         axe.setDamage(axe.getDamage() - repaired);
+        state.warnedNoXp = false;
         say(player, state, ticks, "axe repaired +" + repaired + " durability for " + REPAIR_LEVEL_COST + " level");
     }
 
     private static ItemStack findAxe(ServerPlayerEntity player) {
-        PlayerInventory inventory = player.getInventory();
-
         ItemStack held = player.getMainHandStack();
         if (held.isIn(ItemTags.AXES)) return held;
 
-        for (int slot = 0; slot < inventory.size(); slot++) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < PlayerInventory.MAIN_SIZE; slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isIn(ItemTags.AXES)) return stack;
         }
@@ -301,7 +344,7 @@ final class FarmWorker {
 
     private static ItemStack findItem(ServerPlayerEntity player, net.minecraft.item.Item item) {
         PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.size(); slot++) {
+        for (int slot = 0; slot < PlayerInventory.MAIN_SIZE; slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (stack.isOf(item)) return stack;
         }
@@ -311,7 +354,7 @@ final class FarmWorker {
 
     private static void consume(ServerPlayerEntity player, net.minecraft.item.Item item, int amount) {
         PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.size() && amount > 0; slot++) {
+        for (int slot = 0; slot < PlayerInventory.MAIN_SIZE && amount > 0; slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (!stack.isOf(item)) continue;
 
@@ -326,17 +369,17 @@ final class FarmWorker {
         if (!player.getInventory().insertStack(stack)) player.dropItem(stack, false);
     }
 
+    /** Only what the farm produces. Red mushrooms and the player's own building stock stay where they are. */
     private static boolean isLoot(ItemStack stack) {
         return stack.isOf(Items.BROWN_MUSHROOM_BLOCK)
-                || stack.isOf(Items.RED_MUSHROOM_BLOCK)
-                || stack.isOf(Items.BROWN_MUSHROOM)
-                || stack.isOf(Items.RED_MUSHROOM);
+                || stack.isOf(Items.MUSHROOM_STEM)
+                || stack.isOf(Items.BROWN_MUSHROOM);
     }
 
-    private static int countMushroomItems(ServerPlayerEntity player) {
+    private static int countLoot(ServerPlayerEntity player) {
         int n = 0;
         PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.size(); slot++) {
+        for (int slot = 0; slot < PlayerInventory.MAIN_SIZE; slot++) {
             ItemStack stack = inventory.getStack(slot);
             if (isLoot(stack)) n += stack.getCount();
         }
@@ -347,8 +390,7 @@ final class FarmWorker {
     // ---------------------------------------------------------------- util
 
     private static BlockHitResult hit(BlockPos pos, Direction side) {
-        Vec3d center = Vec3d.ofCenter(pos);
-        return new BlockHitResult(center, side, pos, false);
+        return new BlockHitResult(Vec3d.ofCenter(pos), side, pos, false);
     }
 
     /** One action-bar line per player per two seconds at most: enough feedback without becoming noise. */

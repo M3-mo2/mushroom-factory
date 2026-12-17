@@ -72,6 +72,28 @@ public class FarmGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void harvestsTheTrunkWithTheCap(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+        BlockPos center = buildRoom(ctx, player);
+        ServerWorld world = ctx.getWorld();
+
+        world.setBlockState(center.up(), Blocks.MUSHROOM_STEM.getDefaultState());
+        world.setBlockState(center.up(2), Blocks.BROWN_MUSHROOM_BLOCK.getDefaultState());
+
+        FarmState state = new FarmState(player.getUuid());
+        state.radius = 4;
+        state.autoRepair = false;
+        state.autoDeposit = false;
+
+        FarmWorker.step(player, state, 0L);
+
+        // A left-behind trunk sits on the dirt and blocks that column forever, so it has to go with the cap.
+        ctx.assertTrue(!world.getBlockState(center.up()).isOf(Blocks.MUSHROOM_STEM),
+                "the trunk survived the harvest and would retire the planting site");
+        ctx.complete();
+    }
+
+    @GameTest(maxTicks = 100)
     public void repairsTheAxeWithExperience(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         buildRoom(ctx, player);

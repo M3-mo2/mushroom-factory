@@ -38,7 +38,7 @@ public final class FarmManager {
 
             try {
                 FarmWorker.step(player, state, server.getTicks());
-            } catch (Throwable t) {
+            } catch (Exception t) {
                 // One broken action must never take the server tick down, and it must say so once.
                 state.enabled = false;
                 MushroomFactory.LOG.error("[MushroomFactory] farm stopped for {} after a failure", player.getName().getString(), t);

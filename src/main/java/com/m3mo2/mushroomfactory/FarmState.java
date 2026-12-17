@@ -2,6 +2,8 @@ package com.m3mo2.mushroomfactory;
 
 import java.util.UUID;
 
+import net.minecraft.util.math.BlockPos;
+
 /** Per-player farm settings and the little bit of state the worker needs between ticks. */
 public final class FarmState {
     public final UUID player;
@@ -21,8 +23,11 @@ public final class FarmState {
     /** Spend experience levels to repair the axe. */
     public boolean autoRepair = true;
 
-    /** Ticks until the worker may act again. */
-    public int cooldown;
+    /** Cached chest position: a full radius sweep through block entities is the worker's most expensive action. */
+    public BlockPos chestPos;
+
+    /** True once the "no experience levels" line has been sent, so it does not repeat every two seconds. */
+    public boolean warnedNoXp;
 
     /** Counts worker cycles, used to throttle the chest pass and the chatty messages. */
     public int cycles;

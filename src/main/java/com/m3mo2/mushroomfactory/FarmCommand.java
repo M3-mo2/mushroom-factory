@@ -31,7 +31,7 @@ final class FarmCommand {
                     return 1;
                 }))
                 .then(CommandManager.literal("radius")
-                        .then(CommandManager.argument("blocks", IntegerArgumentType.integer(2, 16)).executes(ctx -> {
+                        .then(CommandManager.argument("blocks", IntegerArgumentType.integer(2, 8)).executes(ctx -> {
                             ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
                             FarmState state = FarmManager.state(player);
                             state.radius = IntegerArgumentType.getInteger(ctx, "blocks");

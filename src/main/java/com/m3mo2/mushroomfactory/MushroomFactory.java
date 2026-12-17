@@ -3,6 +3,7 @@ package com.m3mo2.mushroomfactory;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,6 +24,9 @@ public final class MushroomFactory implements ModInitializer {
             CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                     FarmCommand.register(dispatcher));
             ServerTickEvents.END_SERVER_TICK.register(FarmManager::tickAll);
+
+            // A player who leaves takes their farm state with them; otherwise the map grows for the process lifetime.
+            ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> FarmManager.forget(handler.player.getUuid()));
             LOG.info("[MushroomFactory] loaded - key bound to /mf toggle, command: /mf help");
         } catch (Throwable t) {
             // An exception escaping this method stops the whole game loading, not just the mod.
