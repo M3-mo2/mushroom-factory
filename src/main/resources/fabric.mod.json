@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "mushroomfactory",
+  "version": "${version}",
+  "name": "Mushroom Factory",
+  "description": "One key turns a patch of ground into a brown-mushroom farm: plant, bone-meal, harvest, restock the chest and keep the axe repaired from experience.",
+  "authors": [
+    "M3-mo2"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.m3mo2.mushroomfactory.MushroomFactory"
+    ],
+    "client": [
+      "com.m3mo2.mushroomfactory.client.MushroomFactoryClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": ">=1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
