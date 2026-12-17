@@ -25,10 +25,17 @@ import net.minecraft.world.GameMode;
  *
  * <p>Server work always goes through {@code getServer().runOnServer}. Touching server state from the render thread
  * deadlocks the integrated server.
+ *
+ * <p>No step here assumes a packet lands on a particular tick. The CI runner is slow and software-rendered, so every
+ * "has it happened yet" check is a bounded poll of the real server state rather than a fixed {@code waitTicks}: the
+ * test is about the chain from key press to farm state, not about how many ticks the chain takes.
  */
 public final class ControlChainTest implements FabricClientGameTest {
     private static final int KEY_B = 66;
-    private static final int WAIT_TICKS = 140;
+    /** How long a key press may take to reach the server and come back as farm state. */
+    private static final int PRESS_TIMEOUT_TICKS = 60;
+    /** How long the client-only bot may take to break the block once it is running. */
+    private static final int BOT_TIMEOUT_TICKS = 200;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -36,15 +43,13 @@ public final class ControlChainTest implements FabricClientGameTest {
             world.getClientWorld().waitForChunksRender();
 
             // ---- Mode 1: the key sends the command the server understands
-            context.runOnClient(client -> assertFarm(client.getServer(), false, "before any key press"));
+            assertFarm(world, false, "before any key press");
 
             context.getInput().pressKey(KEY_B);
-            context.waitTicks(6);
-            context.runOnClient(client -> assertFarm(client.getServer(), true, "after the first B press"));
+            awaitFarm(context, world, true, "after the first B press");
 
             context.getInput().pressKey(KEY_B);
-            context.waitTicks(6);
-            context.runOnClient(client -> assertFarm(client.getServer(), false, "after the second B press"));
+            awaitFarm(context, world, false, "after the second B press");
 
             MushroomFactory.LOG.info("[gametest] key press -> /mf toggle -> farm flipped on and off again");
 
@@ -61,7 +66,7 @@ public final class ControlChainTest implements FabricClientGameTest {
                 });
 
                 context.runOnClient(client -> ClientFarmBot.setRunning(true));
-                context.waitTicks(WAIT_TICKS);
+                awaitBlockBroken(context, world, target[0]);
             } finally {
                 context.runOnClient(client -> ClientFarmBot.stop());
             }
@@ -77,10 +82,45 @@ public final class ControlChainTest implements FabricClientGameTest {
         }
     }
 
-    private static void assertFarm(MinecraftServer server, boolean expected, String when) {
-        ServerPlayerEntity player = firstPlayer(server);
-        FarmState state = FarmManager.peek(player.getUuid());
-        boolean actual = state != null && state.enabled;
+    /** Ticks until the farm reports {@code expected}, then asserts it really got there. */
+    private static void awaitFarm(ClientGameTestContext context, TestSingleplayerContext world, boolean expected,
+            String when) {
+        for (int i = 0; i < PRESS_TIMEOUT_TICKS; i++) {
+            if (farmEnabled(world) == expected) {
+                return;
+            }
+
+            context.waitTick();
+        }
+
+        assertFarm(world, expected, when + " (" + PRESS_TIMEOUT_TICKS + " ticks after the press)");
+    }
+
+    /** Ticks until the server no longer has a block at {@code pos}. */
+    private static void awaitBlockBroken(ClientGameTestContext context, TestSingleplayerContext world, BlockPos pos) {
+        for (int i = 0; i < BOT_TIMEOUT_TICKS; i++) {
+            if (blockIsAir(world, pos)) {
+                return;
+            }
+
+            context.waitTick();
+        }
+    }
+
+    private static boolean farmEnabled(TestSingleplayerContext world) {
+        return world.getServer().computeOnServer(server -> {
+            ServerPlayerEntity player = firstPlayer(server);
+            FarmState state = FarmManager.peek(player.getUuid());
+            return state != null && state.enabled;
+        });
+    }
+
+    private static boolean blockIsAir(TestSingleplayerContext world, BlockPos pos) {
+        return world.getServer().computeOnServer(server -> server.getOverworld().getBlockState(pos).isAir());
+    }
+
+    private static void assertFarm(TestSingleplayerContext world, boolean expected, String when) {
+        boolean actual = farmEnabled(world);
 
         if (actual != expected) {
             throw new AssertionError("farm enabled=" + actual + " " + when + ", expected " + expected);

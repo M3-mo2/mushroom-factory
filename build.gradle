@@ -42,6 +42,19 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+// The client game test runner's packet synchronizer can deadlock while a world is being created on slow or
+// software-rendered machines: the integrated server finishes preparing the spawn area and then sits waiting for a
+// packet the synchronizer itself is holding back, so the client never leaves the loading screen and the test dies
+// with "Timeout loading world". Fabric's own docs tell CI jobs to switch it off
+// (https://docs.fabricmc.net/develop/automatic-testing, FabricMC/fabric-api#5277). The gametest polls real server
+// state instead of assuming a packet lands on a given tick, so nothing is lost by turning the synchronizer off.
+// Loom's run tasks build their command line from internalJvmArgs, not from JavaExec's jvmArgs.
+tasks.configureEach {
+    if (it.name == 'runClientGameTest') {
+        it.internalJvmArgs.add('-Dfabric.client.gametest.disableNetworkSynchronizer=true')
+    }
+}
+
 processResources {
     inputs.property "version", project.version
 
