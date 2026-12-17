@@ -140,8 +140,12 @@ final class FarmWorker {
         for (BlockPos support : BlockPos.iterateOutwards(center, state.radius, 3, state.radius)) {
             BlockPos above = support.up();
             if (!world.getBlockState(above).isAir()) continue;
-            if (!isPlantableGround(world.getBlockState(support))) continue;
-            if (world.getLightLevel(above) >= 13) continue;
+
+            BlockState ground = world.getBlockState(support);
+            if (!isPlantableGround(ground)) continue;
+
+            // Vanilla only asks for darkness on ordinary soil: mycelium and podzol grow mushrooms in full light.
+            if (!growsInAnyLight(ground) && world.getLightLevel(above) >= 13) continue;
 
             ItemStack use = new ItemStack(Items.BROWN_MUSHROOM, 1);
             ItemPlacementContext context = new ItemPlacementContext(player, Hand.MAIN_HAND, use, hit(support, Direction.UP));
@@ -154,6 +158,11 @@ final class FarmWorker {
         }
 
         return 0;
+    }
+
+    /** Mycelium and podzol do not care about light level; every other soil does. */
+    private static boolean growsInAnyLight(BlockState state) {
+        return state.isOf(Blocks.MYCELIUM) || state.isOf(Blocks.PODZOL);
     }
 
     private static boolean isPlantableGround(BlockState state) {

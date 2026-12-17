@@ -24,7 +24,7 @@ public class FarmGameTest {
         for (int x = -4; x <= 4; x++) {
             for (int z = -4; z <= 4; z++) {
                 BlockPos floor = new BlockPos(center.getX() + x, center.getY(), center.getZ() + z);
-                world.setBlockState(floor, Blocks.DIRT.getDefaultState());
+                world.setBlockState(floor, Blocks.MYCELIUM.getDefaultState());
                 for (int y = 1; y <= 2; y++) {
                     world.setBlockState(floor.up(y), Blocks.AIR.getDefaultState());
                 }
@@ -32,7 +32,7 @@ public class FarmGameTest {
             }
         }
 
-        // A roof alone is not enough: sky light walks in from the sides, and mushrooms refuse light 13 and above.
+        // Enclosed so the test does not depend on how much sky light reaches the platform; mycelium grows in any light.
         for (int x = -4; x <= 4; x++) {
             for (int y = 1; y <= 3; y++) {
                 world.setBlockState(new BlockPos(center.getX() + x, center.getY() + y, center.getZ() - 4), Blocks.STONE.getDefaultState());
@@ -46,7 +46,7 @@ public class FarmGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void plantsBrownMushroomsOnDarkGround(TestContext ctx) {
+    public void plantsBrownMushroomsOnMycelium(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         BlockPos center = buildRoom(ctx, player);
 
@@ -67,7 +67,7 @@ public class FarmGameTest {
             if (world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM)) planted++;
         }
 
-        ctx.assertTrue(planted > 0, "the farm planted no mushroom in a 9x9 dark dirt room");
+        ctx.assertTrue(planted > 0, "the farm planted no mushroom in a 9x9 mycelium room");
         ctx.complete();
     }
 
