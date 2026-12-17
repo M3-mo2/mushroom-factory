@@ -7,15 +7,19 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * One key, one command. The client sends {@code /mf toggle} instead of a custom packet: it works with any server
- * that has the mod, it survives command-permission checks the server already understands, and there is no packet
- * surface to keep in sync between client and server versions.
+ * One key, two ways of working.
+ *
+ * <p>If the server has the mod, the key sends {@code /mf toggle} and the server runs the farm itself - cheaper,
+ * exact, and able to repair the axe.
+ *
+ * <p>If the server has no mod (any vanilla or plugin server), the client runs {@link ClientFarmBot} instead: it
+ * turns the camera, swings and right-clicks through the ordinary interaction path, so the server only ever sees a
+ * player looking at blocks and hitting them.
  */
 public final class MushroomFactoryClient implements ClientModInitializer {
     private static final Logger LOG = LoggerFactory.getLogger("mushroomfactory/client");
@@ -36,19 +40,21 @@ public final class MushroomFactoryClient implements ClientModInitializer {
                     if (client.player == null || client.currentScreen != null) continue;
 
                     ClientPlayNetworkHandler handler = client.player.networkHandler;
+                    boolean serverHasMod = handler.getCommandDispatcher() != null
+                            && handler.getCommandDispatcher().getRoot().getChild("mf") != null;
 
-                    // The farm itself runs on whichever server owns the world. In single player that is this very
-                    // client's integrated server, so the jar alone is enough; on a remote server without the mod the
-                    // command would not exist, and saying so beats an "unknown command" in chat.
-                    if (handler.getCommandDispatcher() == null || handler.getCommandDispatcher().getRoot().getChild("mf") == null) {
-                        client.player.sendMessage(Text.literal("[Mushroom Factory] this world has no farm to toggle - "
-                                + "the mod is not installed on the server"), true);
-                        continue;
+                    if (serverHasMod) {
+                        // The server runs the farm itself: cheaper, exact, and it can repair the axe.
+                        handler.sendChatCommand("mf toggle");
+                    } else {
+                        // No mod on the server: drive this player through ordinary vanilla interactions instead.
+                        ClientFarmBot.toggle(client.player);
                     }
-
-                    handler.sendChatCommand("mf toggle");
                 }
             });
+
+            // The client-side bot needs a tick of its own; it is inert unless it has been switched on.
+            ClientTickEvents.END_CLIENT_TICK.register(ClientFarmBot::tick);
 
             LOG.info("[MushroomFactory] key bound: B (rebindable under Controls > Misc)");
         } catch (Throwable t) {
