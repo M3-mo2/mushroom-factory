@@ -2,6 +2,22 @@
 
 All notable changes to Mushroom Factory are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- **Client-only mode.** On a server without the mod the key no longer needs the server: the client turns the camera,
+  swings and right-clicks through the ordinary interaction path, so a vanilla or plugin server sees only normal
+  player actions.
+- Client mode deposits loot into a nearby chest and repairs an axe at a real anvil, walking up to two and a half
+  blocks in a straight line.
+- Two game tests for the command surface (`/mf toggle` through the real dispatcher, `/mf radius` bounds) and one
+  client game test that presses the physical B key and then proves the client-only path breaks a block.
+
+### Changed
+
+- The supported version range is pinned to `>=1.21.11 <1.22-` in `fabric.mod.json`.
+
 ## [1.0.1] - 2026-12-17
 
 ### Fixed

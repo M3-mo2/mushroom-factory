@@ -39,7 +39,7 @@ Server and client install the same jar. The automation is server-side; the key i
 ## Install
 
 1. Install Fabric Loader for 1.21.11 and put `fabric-api` in `mods/`.
-2. Drop `mushroom-factory-1.0.0.jar` into `mods/`.
+2. Drop `mushroom-factory-1.1.0.jar` into `mods/`.
 3. Launch, open **Options → Controls → Key Binds → Miscellaneous** and confirm **Mushroom Farm (on/off)**
    is bound to **B** (rebind it if B is taken).
 
@@ -65,6 +65,23 @@ Press **B**. The action bar says `[Farm] ON`. Press again to stop.
 | `/mf repair on\|off` | experience-for-durability |
 | `/mf deposit on\|off` | move loot into the chest |
 | `/mf help` | short reminder |
+
+## On a server that does not have the mod
+
+The key checks what the server offers before it does anything, and there are two modes:
+
+- **The server has the mod** - the key sends `/mf toggle` and the server runs the farm. Exact, cheap, repairs axes.
+- **The server has no mod** (vanilla, Realms, Aternos, any plugin server) - the client runs the farm itself. It
+  turns your camera toward the block, swings, and right-clicks, so the server only ever sees a player looking at
+  blocks and hitting them. Nothing custom is sent.
+
+Client-only mode has the limits of a human body and a vanilla client:
+
+- **Reach is the vanilla 4.5 blocks**, so stand in the farm; it walks up to two and a half blocks to reach a chest
+  or an anvil, straight line only.
+- It will not act while a screen is open, and it never touches the slot you are holding.
+- **Axe repair uses a real anvil** with a level and a material, because an anvil cannot be faked from the client.
+- Anti-cheat that watches rotation speed or click timing can react to it. Vanilla, Realms and Aternos will not.
 
 ## Behaviour worth knowing
 
@@ -93,7 +110,14 @@ pass on 1.21.11:
 | `repairs_the_axe_with_experience` | a nearly-broken diamond axe regains durability and the player loses one level |
 | `harvests_the_trunk_with_the_cap` | a mushroom trunk is broken with its cap, so the planting column stays usable |
 | `puts_loot_into_the_nearest_chest` | 32 mushroom blocks leave the inventory and land in the chest |
+| `the_toggle_command_the_key_sends_flips_the_farm` | the exact string the keybind sends runs through the real dispatcher and toggles |
+| `the_radius_command_clamps_and_applies` | `/mf radius 5` applies, `/mf radius 40` is rejected and changes nothing |
 | *(vanilla)* | the gametest harness itself |
+
+There is also a **client game test** (`./gradlew runClientGameTest`, headless under xvfb in CI) that boots a real
+client with an integrated server, presses the physical **B** key through the game's input system and asserts the
+farm flips on the server - twice - then switches the client bot on and asserts a mushroom block two blocks away is
+broken with no server-side code doing it.
 
 The mod also boots on a dedicated server (`gradle runServer`) and answers `/mf help` over RCON.
 
@@ -103,7 +127,7 @@ The mod also boots on a dedicated server (`gradle runServer`) and answers `/mf h
 # JDK 25 for Gradle/Loom, JDK 21 toolchain for the mod itself
 export JAVA_HOME=/path/to/jdk-25
 gradle build
-# -> build/libs/mushroom-factory-1.0.0.jar
+# -> build/libs/mushroom-factory-1.1.0.jar
 ```
 
 Versions live in `gradle.properties` (`minecraft_version`, `yarn_mappings`, `loader_version`, `fabric_version`).
