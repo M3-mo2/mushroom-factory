@@ -2,6 +2,21 @@
 
 All notable changes to Mushroom Factory are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-17
+
+### Fixed
+
+- Harvest the mushroom trunk together with the cap: a left-behind trunk blocked its planting column for good.
+- Every block edit is checked against `canEntityModifyAt`, so spawn protection and claim mods hold.
+- Bone meal is only spent where a huge mushroom has room to grow instead of being burned under a low ceiling.
+- The farm keeps `targetPlants` planted; the target was unreachable before.
+- Inventory inserts stay in the 36 main slots, never armour, offhand, body or saddle.
+- Deposits move brown mushroom loot only and never the stack in your hand.
+- Chests get a reach check, a blocked check, and a double chest is one inventory.
+- The chest position is cached instead of being swept twice a cycle; harvest is 6 blocks per pass; radius is capped at 8.
+- The axe is re-resolved per block, so a broken axe cannot harvest the rest of a batch for free.
+- Per-player farm state is dropped on disconnect.
+
 ## [1.0.0] - 2026-12-17
 
 First public release, for Minecraft Java 1.21.11 with Fabric.
