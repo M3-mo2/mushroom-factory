@@ -80,6 +80,20 @@ Press **B**. The action bar says `[Farm] ON`. Press again to stop.
 - If any single action throws, that player's farm turns itself off and logs the stack trace rather than
   interrupting the server tick.
 
+## Verified, not assumed
+
+The repo ships four **game tests** that run inside a real Minecraft server (`./gradlew runGametest`), and they
+pass on 1.21.11:
+
+| Test | What it proves |
+|---|---|
+| `plants_brown_mushrooms_on_dark_ground` | with mushrooms in the inventory and a dark 9x9 dirt room, the worker places a mushroom |
+| `repairs_the_axe_with_experience` | a nearly-broken diamond axe regains durability and the player loses one level |
+| `puts_loot_into_the_nearest_chest` | 32 mushroom blocks leave the inventory and land in the chest |
+| *(vanilla)* | the gametest harness itself |
+
+The mod also boots on a dedicated server (`gradle runServer`) and answers `/mf help` over RCON.
+
 ## Build from source
 
 ```bash

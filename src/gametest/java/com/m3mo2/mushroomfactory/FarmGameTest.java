@@ -32,6 +32,16 @@ public class FarmGameTest {
             }
         }
 
+        // A roof alone is not enough: sky light walks in from the sides, and mushrooms refuse light 13 and above.
+        for (int x = -4; x <= 4; x++) {
+            for (int y = 1; y <= 3; y++) {
+                world.setBlockState(new BlockPos(center.getX() + x, center.getY() + y, center.getZ() - 4), Blocks.STONE.getDefaultState());
+                world.setBlockState(new BlockPos(center.getX() + x, center.getY() + y, center.getZ() + 4), Blocks.STONE.getDefaultState());
+                world.setBlockState(new BlockPos(center.getX() - 4, center.getY() + y, center.getZ() + x), Blocks.STONE.getDefaultState());
+                world.setBlockState(new BlockPos(center.getX() + 4, center.getY() + y, center.getZ() + x), Blocks.STONE.getDefaultState());
+            }
+        }
+
         return center;
     }
 
@@ -68,8 +78,11 @@ public class FarmGameTest {
 
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         axe.setDamage(axe.getMaxDamage() - 20);
-        player.getInventory().insertStack(axe);
-        player.addExperienceLevels(5);
+        // Held, not just stored: insertStack copies, so the local variable would never see the repair.
+        player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, axe);
+        // Written straight to the field: a creative mock player has no experience bar for addExperienceLevels to move.
+        player.experienceLevel = 5;
+        player.totalExperience = 100;
 
         int before = axe.getDamage();
         int levelsBefore = player.experienceLevel;

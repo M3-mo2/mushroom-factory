@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "mushroomfactory-gametest",
+  "version": "1.0.0",
+  "name": "Mushroom Factory game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.m3mo2.mushroomfactory.FarmGameTest"
+    ]
+  },
+  "depends": {
+    "mushroomfactory": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}
