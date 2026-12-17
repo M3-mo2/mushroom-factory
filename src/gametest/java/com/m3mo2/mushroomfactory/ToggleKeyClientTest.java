@@ -33,6 +33,8 @@ public final class ToggleKeyClientTest implements FabricClientGameTest {
             context.getInput().pressKey(KEY_B);
             context.waitTicks(6);
             context.runOnClient(client -> assertFarm(client.getServer(), false, "after the second B press"));
+
+            MushroomFactory.LOG.info("[gametest] B press -> /mf toggle -> farm flipped on and off again");
         }
     }
 

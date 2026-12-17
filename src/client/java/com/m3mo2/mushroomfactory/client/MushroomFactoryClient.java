@@ -4,8 +4,10 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +34,19 @@ public final class MushroomFactoryClient implements ClientModInitializer {
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 while (toggleKey.wasPressed()) {
                     if (client.player == null || client.currentScreen != null) continue;
-                    client.player.networkHandler.sendChatCommand("mf toggle");
+
+                    ClientPlayNetworkHandler handler = client.player.networkHandler;
+
+                    // The farm itself runs on whichever server owns the world. In single player that is this very
+                    // client's integrated server, so the jar alone is enough; on a remote server without the mod the
+                    // command would not exist, and saying so beats an "unknown command" in chat.
+                    if (handler.getCommandDispatcher() == null || handler.getCommandDispatcher().getRoot().getChild("mf") == null) {
+                        client.player.sendMessage(Text.literal("[Mushroom Factory] this world has no farm to toggle - "
+                                + "the mod is not installed on the server"), true);
+                        continue;
+                    }
+
+                    handler.sendChatCommand("mf toggle");
                 }
             });
 
