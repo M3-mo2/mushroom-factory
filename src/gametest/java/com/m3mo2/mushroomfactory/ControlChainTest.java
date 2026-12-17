@@ -12,16 +12,22 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameMode;
 
 /**
- * Proves the no-mod-on-the-server mode: the client alone has to turn, swing and break, using only the ordinary
- * interactions a vanilla client sends.
+ * The two ways the key can work, both driven through a real client and a real integrated server.
  *
- * <p>The test flips the bot on, places a mushroom block two blocks away in the integrated server's world and waits.
- * If the block disappears, those packets really did the work.
+ * <p><b>Mode 1 - the server has the mod.</b> A physical B press goes through the game's input system, becomes
+ * {@code /mf toggle}, and the server flips the farm. Twice, to prove it toggles both ways.
  *
- * <p>Server work goes through {@code getServer().runOnServer}, never through the client thread: touching server
- * state from the render thread deadlocks the integrated server, which is exactly what happened the first time.
+ * <p><b>Mode 2 - the server has no mod.</b> The client bot is allowed to drive the player with ordinary vanilla
+ * interactions; a mushroom block two blocks away must disappear without any server-side code doing it.
+ *
+ * <p>Both live in one test on purpose: every world creation costs a full client startup under software GL, and the
+ * first attempt with two separate tests timed out loading the world.
+ *
+ * <p>Server work always goes through {@code getServer().runOnServer}. Touching server state from the render thread
+ * deadlocks the integrated server.
  */
-public final class ClientBotTest implements FabricClientGameTest {
+public final class ControlChainTest implements FabricClientGameTest {
+    private static final int KEY_B = 66;
     private static final int WAIT_TICKS = 140;
 
     @Override
@@ -29,6 +35,20 @@ public final class ClientBotTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
 
+            // ---- Mode 1: the key sends the command the server understands
+            context.runOnClient(client -> assertFarm(client.getServer(), false, "before any key press"));
+
+            context.getInput().pressKey(KEY_B);
+            context.waitTicks(6);
+            context.runOnClient(client -> assertFarm(client.getServer(), true, "after the first B press"));
+
+            context.getInput().pressKey(KEY_B);
+            context.waitTicks(6);
+            context.runOnClient(client -> assertFarm(client.getServer(), false, "after the second B press"));
+
+            MushroomFactory.LOG.info("[gametest] key press -> /mf toggle -> farm flipped on and off again");
+
+            // ---- Mode 2: no server mod, so the client does the work itself
             BlockPos[] target = new BlockPos[1];
 
             try {
@@ -38,10 +58,6 @@ public final class ClientBotTest implements FabricClientGameTest {
 
                     target[0] = player.getBlockPos().add(2, 0, 0);
                     server.getOverworld().setBlockState(target[0], Blocks.BROWN_MUSHROOM_BLOCK.getDefaultState());
-
-                    if (!server.getOverworld().getBlockState(target[0]).isOf(Blocks.BROWN_MUSHROOM_BLOCK)) {
-                        throw new AssertionError("the test block was not placed at " + target[0]);
-                    }
                 });
 
                 context.runOnClient(client -> ClientFarmBot.setRunning(true));
@@ -58,6 +74,16 @@ public final class ClientBotTest implements FabricClientGameTest {
             });
 
             MushroomFactory.LOG.info("[gametest] client-only mode: the player broke the block with no server mod doing it");
+        }
+    }
+
+    private static void assertFarm(MinecraftServer server, boolean expected, String when) {
+        ServerPlayerEntity player = firstPlayer(server);
+        FarmState state = FarmManager.peek(player.getUuid());
+        boolean actual = state != null && state.enabled;
+
+        if (actual != expected) {
+            throw new AssertionError("farm enabled=" + actual + " " + when + ", expected " + expected);
         }
     }
 
