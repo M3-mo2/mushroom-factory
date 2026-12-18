@@ -101,33 +101,37 @@ public class FarmGameTest {
     }
 
     /**
-     * A 9x9 platform floating in open air, {@code lift} blocks above wherever the mock player spawned. It sits at
-     * {@code xOffset} as well because every test in this class spawns its mock player at the same world position:
-     * platforms built there would overwrite each other, and a platform above another would shadow it. Separated in
-     * both directions they cannot touch, and they sit far above anything an earlier run of the suite left at ground
-     * level (the test world is saved between runs).
+     * A 9x9 platform lit to daylight brightness by a checkerboard of glowstone in the layer above it, so every floor
+     * cell's air block sits one step from a light source and reads light 14 - above vanilla's threshold of 13.
      *
-     * <p>Open sky is the whole point: it is the one place where vanilla refuses a mushroom on ordinary soil.
+     * <p>Glowstone rather than open sky because the game test world is saved and reused: the same suite runs twice in
+     * CI (once from {@code build}, once from {@code runGametest}), and a column that is open sky on the first run reads
+     * light 0 on the second. What vanilla reads is the light level, not where it came from, and a fixed light source
+     * cannot drift.
+     *
+     * <p>The platform also sits at {@code xOffset} and {@code lift}: every test in this class spawns its mock player at
+     * the same world position, so platforms built there would overwrite and shadow each other.
      */
-    private static BlockPos buildSkyPlatform(TestContext ctx, ServerPlayerEntity player, Block floor,
-            int xOffset, int lift) {
+    private static BlockPos buildBrightPlatform(TestContext ctx, ServerPlayerEntity player, Block floor, int xOffset,
+            int lift) {
         ServerWorld world = ctx.getWorld();
         BlockPos spawn = player.getBlockPos();
-
         BlockPos center = new BlockPos(spawn.getX() + xOffset, spawn.getY() + lift, spawn.getZ());
 
         for (int x = -4; x <= 4; x++) {
             for (int z = -4; z <= 4; z++) {
                 BlockPos base = new BlockPos(center.getX() + x, center.getY(), center.getZ() + z);
                 world.setBlockState(base, floor.getDefaultState());
-                for (int y = 1; y <= 8; y++) {
+
+                // Odd cells are the light source, so every even cell is one block away from one and reads light 14.
+                world.setBlockState(base.up(), ((x + z) & 1) == 0 ? Blocks.AIR.getDefaultState() : Blocks.GLOWSTONE.getDefaultState());
+                for (int y = 2; y <= 8; y++) {
                     world.setBlockState(base.up(y), Blocks.AIR.getDefaultState());
                 }
             }
         }
 
-        // The worker farms around the player, so the mock player has to stand on the platform. setEntityPos only takes
-        // mobs, and this is a player entity.
+        // The worker farms around the player, so the mock player has to stand on the platform.
         player.refreshPositionAndAngles(center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5, 0f, 0f);
         return center;
     }
@@ -144,12 +148,12 @@ public class FarmGameTest {
 
     /**
      * Mycelium is in {@code MUSHROOM_GROW_BLOCK}, so vanilla exempts it from the light rule. This is the answer to a
-     * farm under open sky, and the test proves the plant path works there rather than only in a dark room.
+     * farm in daylight, and the test proves the plant path works there rather than only in a dark room.
      */
     @GameTest(maxTicks = 200)
-    public void plantsOnMyceliumInFullDaylight(TestContext ctx) {
+    public void plantsOnMyceliumInDaylightBrightLight(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
-        BlockPos center = buildSkyPlatform(ctx, player, Blocks.MYCELIUM, -16, 96);
+        BlockPos center = buildBrightPlatform(ctx, player, Blocks.MYCELIUM, -16, 32);
         ServerWorld world = ctx.getWorld();
 
         player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM, 16));
@@ -164,7 +168,7 @@ public class FarmGameTest {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the platform is not in daylight (light " + light + "), so this proves nothing");
+            ctx.assertTrue(light >= 13, "the platform is not bright (light " + light + "), so the light rule is not being tested");
 
             FarmWorker.step(player, state, 100L);
 
@@ -179,13 +183,13 @@ public class FarmGameTest {
     }
 
     /**
-     * Sunlit dirt refuses a mushroom by vanilla rule, and the mod is not allowed to pretend otherwise. What it must do
-     * is say why and leave the mushroom in the inventory: the reported bug was silence, not a wrong placement.
+     * Dirt in daylight refuses a mushroom by vanilla rule, and the mod is not allowed to pretend otherwise. What it
+     * must do is say why and leave the mushroom in the inventory: the reported bug was silence, not a wrong placement.
      */
     @GameTest(maxTicks = 100)
     public void refusesSunlitDirtAndKeepsTheMushroom(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
-        BlockPos center = buildSkyPlatform(ctx, player, Blocks.DIRT, 0, 112);
+        BlockPos center = buildBrightPlatform(ctx, player, Blocks.DIRT, 0, 48);
         ServerWorld world = ctx.getWorld();
 
         player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM, 8));
@@ -199,7 +203,7 @@ public class FarmGameTest {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the dirt is not in daylight (light " + light + "), so the refusal cannot happen");
+            ctx.assertTrue(light >= 13, "the dirt is not bright (light " + light + "), so the refusal cannot happen");
 
             long messageBefore = state.lastMessageTick;
             FarmWorker.step(player, state, 100L);
@@ -214,12 +218,12 @@ public class FarmGameTest {
 
     /**
      * The regression test for the ordering bug: a plant that cannot happen used to end the cycle, so bone meal was
-     * never reached and a sunlit farm only ever harvested. One cycle must still do growth work here.
+     * never reached and a bright farm only ever harvested. One cycle must still do growth work here.
      */
     @GameTest(maxTicks = 100)
     public void boneMealsWhenThePlantFails(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
-        BlockPos center = buildSkyPlatform(ctx, player, Blocks.DIRT, 16, 128);
+        BlockPos center = buildBrightPlatform(ctx, player, Blocks.DIRT, 16, 64);
         ServerWorld world = ctx.getWorld();
 
         BlockPos mushroom = center.add(2, 1, 0);
@@ -236,7 +240,7 @@ public class FarmGameTest {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the dirt is not in daylight (light " + light + "), so planting would not fail");
+            ctx.assertTrue(light >= 13, "the dirt is not bright (light " + light + "), so planting would not fail");
 
             world.setBlockState(mushroom, Blocks.BROWN_MUSHROOM.getDefaultState());
             world.setBlockState(mushroom.up(), Blocks.AIR.getDefaultState());
