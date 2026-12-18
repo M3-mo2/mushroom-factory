@@ -17,18 +17,18 @@ One keypress turns the ground around you into a working brown-mushroom farm: it 
 
 | | |
 |---|---|
-| Minecraft | Java Edition **1.21.11** or newer 1.21.x |
-| Loader | Fabric Loader **0.20.1+** |
-| Dependency | [Fabric API](https://modrinth.com/mod/fabric-api) **0.141.7+1.21.11** |
+| Minecraft | Java Edition **1.21.8 – 1.21.11** (one jar per version) |
+| Loader | Fabric Loader **0.16.0+** |
+| Dependency | [Fabric API](https://modrinth.com/mod/fabric-api) matching your game version |
 | Java | **21+** to run the game (25 to build from source) |
 
 Server and client install the same jar. The automation runs server-side; the keybind is client-side.
 
 ## Installation
 
-1. Install Fabric Loader for Minecraft 1.21.11.
-2. Put Fabric API in your `mods/` folder.
-3. Put `mushroom-factory-1.0.0.jar` in the same `mods/` folder.
+1. Install Fabric Loader for your game version.
+2. Put the matching Fabric API in your `mods/` folder.
+3. Put the Mushroom Factory jar for that version in the same `mods/` folder (`mushroom-factory-1.1.2.jar` for 1.21.11, `mushroom-factory-1.1.2+1.21.x.jar` for 1.21.8 – 1.21.10).
 4. Launch the game, then check **Options → Controls → Key Binds → Miscellaneous** and confirm **Mushroom Farm (on/off)** is bound to **B**. Rebind it if B is already taken.
 
 For a server, drop the same jar and Fabric API into the server's `mods/` folder. The jar on the server provides the automation and `/mf`; the jar on a client provides the B keybind.

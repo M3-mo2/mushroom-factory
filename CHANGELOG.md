@@ -2,6 +2,29 @@
 
 All notable changes to Mushroom Factory are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-18
+
+One mod release for every supported game version: 1.21.8, 1.21.9, 1.21.10 and 1.21.11.
+
+### Added
+
+- Variants for Minecraft **1.21.9** and **1.21.10**, next to 1.21.8 and 1.21.11. Each jar is built and tested on CI
+  (server game tests, client keybind test) and carries the same 1.1.1 behaviour fixes.
+- `docs/INSTALL.md` — multi-launcher install guide with a version -> jar -> Fabric API table and a table that maps the
+  exact Fabric error text to its fix.
+- `tools/check-release.sh` — validates every jar asset on a release through the GitHub API (fabric.mod.json parses,
+  id, dependency ranges, required classes, asset name matches the jar version) and prints each sha256.
+
+### Changed
+
+- The release workflow attaches only the mod jar; the `-sources` jar stays a build artifact instead of a download on
+  the release page.
+
+### Fixed
+
+- The release workflow can attach its jar again: the workflow now declares `permissions: contents: write`, so a tag
+  build no longer ends with `Resource not accessible by integration` (the tests passed, the upload failed).
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed
