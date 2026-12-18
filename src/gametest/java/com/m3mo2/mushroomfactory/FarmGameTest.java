@@ -1,7 +1,9 @@
 package com.m3mo2.mushroomfactory;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -97,6 +99,168 @@ public class FarmGameTest {
         }
 
         return center;
+    }
+
+    /**
+     * A 9x9 platform floating in open air, {@code lift} blocks above wherever the mock player spawned. It sits at
+     * {@code xOffset} as well because every test in this class spawns its mock player at the same world position:
+     * platforms built there would overwrite each other, and a platform above another would shadow it. Separated in
+     * both directions they cannot touch, and they sit far above anything an earlier run of the suite left at ground
+     * level (the test world is saved between runs).
+     *
+     * <p>Open sky is the whole point: it is the one place where vanilla refuses a mushroom on ordinary soil.
+     */
+    private static BlockPos buildSkyPlatform(TestContext ctx, ServerPlayerEntity player, Block floor,
+            int xOffset, int lift) {
+        ServerWorld world = ctx.getWorld();
+        BlockPos spawn = player.getBlockPos();
+
+        BlockPos center = new BlockPos(spawn.getX() + xOffset, spawn.getY() + lift, spawn.getZ());
+
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                BlockPos base = new BlockPos(center.getX() + x, center.getY(), center.getZ() + z);
+                world.setBlockState(base, floor.getDefaultState());
+                for (int y = 1; y <= 8; y++) {
+                    world.setBlockState(base.up(y), Blocks.AIR.getDefaultState());
+                }
+            }
+        }
+
+        // The worker farms around the player, so the mock player has to stand on the platform. setEntityPos only takes
+        // mobs, and this is a player entity.
+        player.refreshPositionAndAngles(center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5, 0f, 0f);
+        return center;
+    }
+
+    private static int count(ServerPlayerEntity player, Item item) {
+        int n = 0;
+        for (int slot = 0; slot < net.minecraft.entity.player.PlayerInventory.MAIN_SIZE; slot++) {
+            ItemStack stack = player.getInventory().getStack(slot);
+            if (stack.isOf(item)) n += stack.getCount();
+        }
+
+        return n;
+    }
+
+    /**
+     * Mycelium is in {@code MUSHROOM_GROW_BLOCK}, so vanilla exempts it from the light rule. This is the answer to a
+     * farm under open sky, and the test proves the plant path works there rather than only in a dark room.
+     */
+    @GameTest(maxTicks = 200)
+    public void plantsOnMyceliumInFullDaylight(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+        BlockPos center = buildSkyPlatform(ctx, player, Blocks.MYCELIUM, -16, 96);
+        ServerWorld world = ctx.getWorld();
+
+        player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM, 16));
+
+        FarmState state = new FarmState(player.getUuid());
+        state.radius = 4;
+        state.autoRepair = false;
+        state.autoDeposit = false;
+
+        // The light engine settles one tick after the floor is built; reading it on tick 0 returns a stale value.
+        ctx.runAtTick(5L, () -> {
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
+            int light = world.getLightLevel(center.up());
+            ctx.assertTrue(light >= 13, Text.literal("the platform is not in daylight (light " + light + "), so this proves nothing"));
+
+            FarmWorker.step(player, state, 100L);
+
+            int planted = 0;
+            for (BlockPos pos : BlockPos.iterateOutwards(center.up(), 4, 3, 4)) {
+                if (world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM)) planted++;
+            }
+
+            ctx.assertTrue(planted > 0, Text.literal("no mushroom was planted on mycelium at light level " + light));
+            ctx.complete();
+        });
+    }
+
+    /**
+     * Sunlit dirt refuses a mushroom by vanilla rule, and the mod is not allowed to pretend otherwise. What it must do
+     * is say why and leave the mushroom in the inventory: the reported bug was silence, not a wrong placement.
+     */
+    @GameTest(maxTicks = 100)
+    public void refusesSunlitDirtAndKeepsTheMushroom(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+        BlockPos center = buildSkyPlatform(ctx, player, Blocks.DIRT, 0, 112);
+        ServerWorld world = ctx.getWorld();
+
+        player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM, 8));
+
+        FarmState state = new FarmState(player.getUuid());
+        state.radius = 4;
+        state.autoRepair = false;
+        state.autoDeposit = false;
+
+        ctx.runAtTick(5L, () -> {
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
+            int light = world.getLightLevel(center.up());
+            ctx.assertTrue(light >= 13, Text.literal("the dirt is not in daylight (light " + light + "), so the refusal cannot happen"));
+
+            long messageBefore = state.lastMessageTick;
+            FarmWorker.step(player, state, 100L);
+
+            int left = count(player, Items.BROWN_MUSHROOM);
+            ctx.assertTrue(left == 8, Text.literal("the worker spent " + (8 - left) + " mushrooms on ground where vanilla refuses them"));
+            ctx.assertTrue(state.lastMessageTick > messageBefore, Text.literal("nothing was said on the action bar about refusing to plant (lastMessageTick stayed " + messageBefore + ")"));
+            ctx.complete();
+        });
+    }
+
+    /**
+     * The regression test for the ordering bug: a plant that cannot happen used to end the cycle, so bone meal was
+     * never reached and a sunlit farm only ever harvested. One cycle must still do growth work here.
+     */
+    @GameTest(maxTicks = 100)
+    public void boneMealsWhenThePlantFails(TestContext ctx) {
+        ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
+        BlockPos center = buildSkyPlatform(ctx, player, Blocks.DIRT, 16, 128);
+        ServerWorld world = ctx.getWorld();
+
+        BlockPos mushroom = center.add(2, 1, 0);
+
+        player.getInventory().insertStack(new ItemStack(Items.BROWN_MUSHROOM, 4));
+        player.getInventory().insertStack(new ItemStack(Items.BONE_MEAL, 4));
+
+        FarmState state = new FarmState(player.getUuid());
+        state.radius = 4;
+        state.autoRepair = false;
+        state.autoDeposit = false;
+
+        ctx.runAtTick(5L, () -> {
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
+            int light = world.getLightLevel(center.up());
+            ctx.assertTrue(light >= 13, Text.literal("the dirt is not in daylight (light " + light + "), so planting would not fail"));
+
+            world.setBlockState(mushroom, Blocks.BROWN_MUSHROOM.getDefaultState());
+            world.setBlockState(mushroom.up(), Blocks.AIR.getDefaultState());
+            world.setBlockState(mushroom.up(2), Blocks.AIR.getDefaultState());
+            ctx.assertTrue(world.getBlockState(mushroom).isOf(Blocks.BROWN_MUSHROOM), Text.literal("the mushroom used as the bone meal target did not survive being placed"));
+
+            int shroomsBefore = count(player, Items.BROWN_MUSHROOM);
+            FarmWorker.step(player, state, 100L);
+
+            // Vanilla spends the bone meal whether or not the huge mushroom fits (that is the 40% canGrow roll), and
+            // boneMealOne only reports growth when the item was spent - so one missing bone meal is grown == 1.
+            int used = 4 - count(player, Items.BONE_MEAL);
+            boolean grewIntoBlock = world.getBlockState(mushroom).isOf(Blocks.BROWN_MUSHROOM_BLOCK)
+                    || world.getBlockState(mushroom).isOf(Blocks.MUSHROOM_STEM)
+                    || world.getBlockState(mushroom.up()).isOf(Blocks.MUSHROOM_STEM)
+                    || world.getBlockState(mushroom.up()).isOf(Blocks.BROWN_MUSHROOM_BLOCK);
+
+            ctx.assertTrue(used == 1, Text.literal("one cycle used " + used + " bone meal instead of 1; the buggy ordering used 0 "
+                    + "because the failed plant skipped the growth step. [light=" + light + " shroomsLeft="
+                    + count(player, Items.BROWN_MUSHROOM) + " shroomsBefore=" + shroomsBefore + " grew=" + grewIntoBlock
+                    + " lastMsg=" + state.lastMessageTick + "]"));
+            ctx.assertTrue(grewIntoBlock || used == 1, Text.literal("one cycle did neither growth nor harvest work"));
+            ctx.complete();
+        });
     }
 
     @GameTest(maxTicks = 200)

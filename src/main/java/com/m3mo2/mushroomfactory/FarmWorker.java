@@ -66,7 +66,10 @@ final class FarmWorker {
             // Plant first while the farm is short of sites, otherwise grow what is already planted.
             if (countPlanted(world, center, state.radius) < state.targetPlants) {
                 planted = plantOne(world, player, center, state, ticks);
-            } else {
+            }
+            // A plant that could not happen must not cost the cycle its growth work: sunlit ordinary soil refuses a
+            // mushroom by vanilla rule, so an if/else here left the farm doing nothing but harvesting.
+            if (planted == 0) {
                 grown = boneMealOne(world, player, center, state);
             }
         }
@@ -137,9 +140,11 @@ final class FarmWorker {
             // using it under a low ceiling is a silent four-per-second drain that grows nothing.
             if (!world.getBlockState(pos.up()).isAir() || !world.getBlockState(pos.up(2)).isAir()) continue;
 
+            // BoneMealItem.useOnBlock acts on the *placement* position, which is the block above the target, so
+            // pointing it at a mushroom feeds the air above it and returns PASS. This is the entry point that acts on
+            // the mushroom itself.
             ItemStack use = new ItemStack(Items.BONE_MEAL, 1);
-            ItemPlacementContext context = new ItemPlacementContext(player, Hand.MAIN_HAND, use, hit(pos, Direction.UP));
-            ((BoneMealItem) Items.BONE_MEAL).useOnBlock(context);
+            BoneMealItem.useOnFertilizable(use, world, pos);
 
             if (use.isEmpty()) {
                 consume(player, Items.BONE_MEAL, 1);
@@ -160,6 +165,7 @@ final class FarmWorker {
             return 0;
         }
 
+        boolean sawTooBrightGround = false;
         for (BlockPos support : BlockPos.iterateOutwards(center, state.radius, 3, state.radius)) {
             BlockPos above = support.up();
             if (!world.getBlockState(above).isAir()) continue;
@@ -169,7 +175,10 @@ final class FarmWorker {
             if (!ground.isOpaqueFullCube()) continue;
 
             // Vanilla only asks for darkness on ordinary soil: mycelium and podzol grow mushrooms in full light.
-            if (!growsInAnyLight(ground) && world.getLightLevel(above) >= 13) continue;
+            if (!growsInAnyLight(ground) && world.getLightLevel(above) >= 13) {
+                sawTooBrightGround = true;
+                continue;
+            }
 
             ItemStack use = new ItemStack(Items.BROWN_MUSHROOM, 1);
             ItemPlacementContext context = new ItemPlacementContext(player, Hand.MAIN_HAND, use, hit(support, Direction.UP));
@@ -181,6 +190,11 @@ final class FarmWorker {
             }
         }
 
+        // Refusing to plant is vanilla's rule, but staying silent about it looked like a broken farm. One line per
+        // two seconds at most, and the bright-ground case names the fix the player actually has.
+        say(player, state, ticks, sawTooBrightGround
+                ? "cannot plant here - ordinary ground needs light below 13; use mycelium/podzol or shade the ground"
+                : "cannot plant here - no open ground in range");
         return 0;
     }
 
