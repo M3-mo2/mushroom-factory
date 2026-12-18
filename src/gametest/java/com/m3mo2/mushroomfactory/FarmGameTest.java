@@ -9,6 +9,7 @@ import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 
 /**
@@ -32,17 +33,17 @@ public class FarmGameTest {
         FarmState state = FarmManager.state(player);
         state.enabled = false;
 
-        ctx.assertTrue(dispatch(ctx, player, "mf toggle") > 0, "the command the keybind sends did not run");
-        ctx.assertTrue(FarmManager.state(player).enabled, "/mf toggle did not switch the farm on");
+        ctx.assertTrue(dispatch(ctx, player, "mf toggle") > 0, Text.literal("the command the keybind sends did not run"));
+        ctx.assertTrue(FarmManager.state(player).enabled, Text.literal("/mf toggle did not switch the farm on"));
 
         dispatch(ctx, player, "mf toggle");
-        ctx.assertTrue(!FarmManager.state(player).enabled, "a second /mf toggle did not switch it off");
+        ctx.assertTrue(!FarmManager.state(player).enabled, Text.literal("a second /mf toggle did not switch it off"));
 
         dispatch(ctx, player, "mf on");
-        ctx.assertTrue(FarmManager.state(player).enabled, "/mf on did not switch the farm on");
+        ctx.assertTrue(FarmManager.state(player).enabled, Text.literal("/mf on did not switch the farm on"));
 
         dispatch(ctx, player, "mf off");
-        ctx.assertTrue(!FarmManager.state(player).enabled, "/mf off did not switch the farm off");
+        ctx.assertTrue(!FarmManager.state(player).enabled, Text.literal("/mf off did not switch the farm off"));
 
         ctx.complete();
     }
@@ -52,11 +53,11 @@ public class FarmGameTest {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
 
         dispatch(ctx, player, "mf radius 5");
-        ctx.assertTrue(FarmManager.state(player).radius == 5, "radius 5 was not applied, got " + FarmManager.state(player).radius);
+        ctx.assertTrue(FarmManager.state(player).radius == 5, Text.literal("radius 5 was not applied, got " + FarmManager.state(player).radius));
 
         int rejected = dispatch(ctx, player, "mf radius 40");
-        ctx.assertTrue(rejected <= 0, "radius 40 should be rejected by the argument bounds, got " + rejected);
-        ctx.assertTrue(FarmManager.state(player).radius == 5, "a rejected radius changed the state");
+        ctx.assertTrue(rejected <= 0, Text.literal("radius 40 should be rejected by the argument bounds, got " + rejected));
+        ctx.assertTrue(FarmManager.state(player).radius == 5, Text.literal("a rejected radius changed the state"));
 
         ctx.complete();
     }
@@ -165,10 +166,10 @@ public class FarmGameTest {
 
         // The light engine settles one tick after the floor is built; reading it on tick 0 returns a stale value.
         ctx.runAtTick(5L, () -> {
-            ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
-                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the platform is not bright (light " + light + "), so the light rule is not being tested");
+            ctx.assertTrue(light >= 13, Text.literal("the platform is not bright (light " + light + "), so the light rule is not being tested"));
 
             FarmWorker.step(player, state, 100L);
 
@@ -177,7 +178,7 @@ public class FarmGameTest {
                 if (world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM)) planted++;
             }
 
-            ctx.assertTrue(planted > 0, "no mushroom was planted on mycelium at light level " + light);
+            ctx.assertTrue(planted > 0, Text.literal("no mushroom was planted on mycelium at light level " + light));
             ctx.complete();
         });
     }
@@ -200,18 +201,17 @@ public class FarmGameTest {
         state.autoDeposit = false;
 
         ctx.runAtTick(5L, () -> {
-            ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
-                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the dirt is not bright (light " + light + "), so the refusal cannot happen");
+            ctx.assertTrue(light >= 13, Text.literal("the dirt is not bright (light " + light + "), so the refusal cannot happen"));
 
             long messageBefore = state.lastMessageTick;
             FarmWorker.step(player, state, 100L);
 
             int left = count(player, Items.BROWN_MUSHROOM);
-            ctx.assertTrue(left == 8, "the worker spent " + (8 - left) + " mushrooms on ground where vanilla refuses them");
-            ctx.assertTrue(state.lastMessageTick > messageBefore,
-                    "nothing was said on the action bar about refusing to plant (lastMessageTick stayed " + messageBefore + ")");
+            ctx.assertTrue(left == 8, Text.literal("the worker spent " + (8 - left) + " mushrooms on ground where vanilla refuses them"));
+            ctx.assertTrue(state.lastMessageTick > messageBefore, Text.literal("nothing was said on the action bar about refusing to plant (lastMessageTick stayed " + messageBefore + ")"));
             ctx.complete();
         });
     }
@@ -237,16 +237,15 @@ public class FarmGameTest {
         state.autoDeposit = false;
 
         ctx.runAtTick(5L, () -> {
-            ctx.assertTrue(player.getBlockPos().equals(center.up()), "the mock player did not move onto the platform (at "
-                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")");
+            ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
+                    + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, "the dirt is not bright (light " + light + "), so planting would not fail");
+            ctx.assertTrue(light >= 13, Text.literal("the dirt is not bright (light " + light + "), so planting would not fail"));
 
             world.setBlockState(mushroom, Blocks.BROWN_MUSHROOM.getDefaultState());
             world.setBlockState(mushroom.up(), Blocks.AIR.getDefaultState());
             world.setBlockState(mushroom.up(2), Blocks.AIR.getDefaultState());
-            ctx.assertTrue(world.getBlockState(mushroom).isOf(Blocks.BROWN_MUSHROOM),
-                    "the mushroom used as the bone meal target did not survive being placed");
+            ctx.assertTrue(world.getBlockState(mushroom).isOf(Blocks.BROWN_MUSHROOM), Text.literal("the mushroom used as the bone meal target did not survive being placed"));
 
             int shroomsBefore = count(player, Items.BROWN_MUSHROOM);
             FarmWorker.step(player, state, 100L);
@@ -259,11 +258,11 @@ public class FarmGameTest {
                     || world.getBlockState(mushroom.up()).isOf(Blocks.MUSHROOM_STEM)
                     || world.getBlockState(mushroom.up()).isOf(Blocks.BROWN_MUSHROOM_BLOCK);
 
-            ctx.assertTrue(used == 1, "one cycle used " + used + " bone meal instead of 1; the buggy ordering used 0 "
+            ctx.assertTrue(used == 1, Text.literal("one cycle used " + used + " bone meal instead of 1; the buggy ordering used 0 "
                     + "because the failed plant skipped the growth step. [light=" + light + " shroomsLeft="
                     + count(player, Items.BROWN_MUSHROOM) + " shroomsBefore=" + shroomsBefore + " grew=" + grewIntoBlock
-                    + " lastMsg=" + state.lastMessageTick + "]");
-            ctx.assertTrue(grewIntoBlock || used == 1, "one cycle did neither growth nor harvest work");
+                    + " lastMsg=" + state.lastMessageTick + "]"));
+            ctx.assertTrue(grewIntoBlock || used == 1, Text.literal("one cycle did neither growth nor harvest work"));
             ctx.complete();
         });
     }
@@ -290,7 +289,7 @@ public class FarmGameTest {
             if (world.getBlockState(pos).isOf(Blocks.BROWN_MUSHROOM)) planted++;
         }
 
-        ctx.assertTrue(planted > 0, "the farm planted no mushroom in a 9x9 mycelium room");
+        ctx.assertTrue(planted > 0, Text.literal("the farm planted no mushroom in a 9x9 mycelium room"));
         ctx.complete();
     }
 
@@ -311,8 +310,7 @@ public class FarmGameTest {
         FarmWorker.step(player, state, 0L);
 
         // A left-behind trunk sits on the dirt and blocks that column forever, so it has to go with the cap.
-        ctx.assertTrue(!world.getBlockState(center.up()).isOf(Blocks.MUSHROOM_STEM),
-                "the trunk survived the harvest and would retire the planting site");
+        ctx.assertTrue(!world.getBlockState(center.up()).isOf(Blocks.MUSHROOM_STEM), Text.literal("the trunk survived the harvest and would retire the planting site"));
         ctx.complete();
     }
 
@@ -339,10 +337,10 @@ public class FarmGameTest {
 
         FarmWorker.step(player, state, 0L);
 
-        ctx.assertTrue(axe.getDamage() < before, "the axe was not repaired (damage " + before + " -> " + axe.getDamage()
-                + ", threshold met=" + damagedOnEntry + ", levels=" + levelsBefore + " -> " + player.experienceLevel + ")");
-        ctx.assertTrue(player.experienceLevel < levelsBefore, "no experience level was spent (levels "
-                + levelsBefore + " -> " + player.experienceLevel + ")");
+        ctx.assertTrue(axe.getDamage() < before, Text.literal("the axe was not repaired (damage " + before + " -> " + axe.getDamage()
+                + ", threshold met=" + damagedOnEntry + ", levels=" + levelsBefore + " -> " + player.experienceLevel + ")"));
+        ctx.assertTrue(player.experienceLevel < levelsBefore, Text.literal("no experience level was spent (levels "
+                + levelsBefore + " -> " + player.experienceLevel + ")"));
         ctx.complete();
     }
 
@@ -374,7 +372,7 @@ public class FarmGameTest {
             }
         }
 
-        ctx.assertTrue(inChest > 0, "the chest stayed empty");
+        ctx.assertTrue(inChest > 0, Text.literal("the chest stayed empty"));
         ctx.complete();
     }
 }
