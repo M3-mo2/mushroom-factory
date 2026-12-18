@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-release.sh - validate the jar assets of a Mushroom Factory GitHub release.
 #
-# Usage: tools/check-release.sh [tag]        (default tag: v1.1.1)
+# Usage: tools/check-release.sh [tag]        (default tag: v1.1.2)
 #
 # For every *.jar asset published on the release it downloads the file, prints its
 # sha256, and asserts:
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 REPO="${REPO:-M3-mo2/mushroom-factory}"
-TAG="${1:-v1.1.1}"
+TAG="${1:-v1.1.2}"
 ASSET_PREFIX="${ASSET_PREFIX:-mushroom-factory}"
 CRED_FILE="${GH_CRED_FILE:-$HOME/.gh_cred}"
 

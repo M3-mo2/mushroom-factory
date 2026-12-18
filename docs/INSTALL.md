@@ -7,20 +7,23 @@ Mushroom Factory jar that matches your Minecraft version. A Fabric mod will not 
 
 | Your Minecraft version | Download this Mushroom Factory jar | Install this Fabric API too |
 |---|---|---|
-| **1.21.11** or newer 1.21.x | `mushroom-factory-1.1.1.jar` | [Fabric API 0.141.7+1.21.11](https://modrinth.com/mod/fabric-api/versions?g=1.21.11&l=fabric) |
-| **1.21.8** | `mushroom-factory-1.1.1+1.21.8.jar` | [Fabric API 0.136.1+1.21.8](https://modrinth.com/mod/fabric-api/versions?g=1.21.8&l=fabric) |
+| **1.21.11** | `mushroom-factory-1.1.2.jar` | [Fabric API 0.141.7+1.21.11](https://modrinth.com/mod/fabric-api/versions?g=1.21.11&l=fabric) |
+| **1.21.10** | `mushroom-factory-1.1.2+1.21.10.jar` | [Fabric API 0.138.4+1.21.10](https://modrinth.com/mod/fabric-api/versions?g=1.21.10&l=fabric) |
+| **1.21.9** | `mushroom-factory-1.1.2+1.21.9.jar` | [Fabric API 0.134.1+1.21.9](https://modrinth.com/mod/fabric-api/versions?g=1.21.9&l=fabric) |
+| **1.21.8** | `mushroom-factory-1.1.2+1.21.8.jar` | [Fabric API 0.136.1+1.21.8](https://modrinth.com/mod/fabric-api/versions?g=1.21.8&l=fabric) |
 
-- Both jars are on the [v1.1.1 release page](https://github.com/M3-mo2/mushroom-factory/releases/tag/v1.1.1).
-- Both need **Fabric Loader 0.16.0 or newer** (any current loader is fine) and **Java 21**.
+- All four jars are on the [v1.1.2 release page](https://github.com/M3-mo2/mushroom-factory/releases/tag/v1.1.2).
+- All four need **Fabric Loader 0.16.0 or newer** (any current loader is fine) and **Java 21**.
 - Fabric API's page is <https://modrinth.com/mod/fabric-api>; pick the file that names your exact game version.
-- No jar accepts Minecraft **1.21.9** or **1.21.10** yet. Use 1.21.8 or 1.21.11.
+- **One jar per game version.** The plain jar is for 1.21.11; the `+1.21.x` jars are for that exact version.
+  On any other version the game refuses to load it (it names the jar as incompatible).
 
 ## 2. How to install
 
 ### A. Official Minecraft Launcher + Fabric Installer (Windows, macOS, Linux)
 
 1. Open <https://fabricmc.net/use/installer/> and download the Fabric Installer, then run it.
-2. Choose **Client**, set **Minecraft Version** to your version (1.21.11 or 1.21.8), click **Install**.
+2. Choose **Client**, set **Minecraft Version** to your version (1.21.11, 1.21.10, 1.21.9 or 1.21.8), click **Install**.
 3. Open the Minecraft Launcher. Next to **Play**, pick the new `fabric-loader-<version>` profile
    (e.g. `fabric-loader-0.16.0-1.21.11`), start it once, and close the game.
 4. Open your mods folder (section 3) and drop in **both** jars: the Fabric API jar from the table and
@@ -29,8 +32,8 @@ Mushroom Factory jar that matches your Minecraft version. A Fabric mod will not 
 
 ### B. Modrinth App, Prism Launcher or MultiMC (any OS)
 
-1. Create a new instance with **Fabric**: Modrinth App → **+ Create instance** → game version 1.21.11 or
-   1.21.8, loader **Fabric**. Prism / MultiMC → **Add instance** → same version → **Fabric**.
+1. Create a new instance with **Fabric**: Modrinth App → **+ Create instance** → game version 1.21.11, 1.21.10,
+   1.21.9 or 1.21.8, loader **Fabric**. Prism / MultiMC → **Add instance** → same version → **Fabric**.
 2. Select the instance and click **Open folder** (Modrinth App, Prism) or **Folder** (MultiMC), then open
    the `mods` folder inside it (create it if it is not there).
 3. Put both jars in `mods/`: Fabric API for that game version, and the Mushroom Factory jar from the table.
@@ -65,7 +68,7 @@ Mushroom Factory jar that matches your Minecraft version. A Fabric mod will not 
 
 | What the game says | What it means | What to do |
 |---|---|---|
-| `Mod 'Mushroom Factory' ... requires version 0.20.1 or higher of mod 'Fabric Loader'` | You have an old jar (1.1.0 or earlier) that demanded a newer loader. | Install the **1.1.1** jar (`mushroom-factory-1.1.1.jar` or `...+1.21.8.jar`), or update Fabric Loader to 0.20.1+ with the Fabric Installer. |
+| `Mod 'Mushroom Factory' ... requires version 0.20.1 or higher of mod 'Fabric Loader'` | You have an old jar (1.1.0 or earlier) that demanded a newer loader. | Install the **1.1.2** jar from the table in section 1 (`mushroom-factory-1.1.2.jar` or its `+1.21.x` variant), or update Fabric Loader to 0.20.1+ with the Fabric Installer. |
 | `... requires version 0.16.0 or higher of mod 'Fabric Loader'` | Your Fabric Loader is older than 0.16.0. | Run the Fabric Installer for your game version again to update the loader. |
 | `... requires any version of mod fabric-api, which is missing` | Fabric API is not in the `mods` folder (or is in the wrong folder). | Download **Fabric API for your exact game version** from the table in section 1 and put it in the same `mods` folder as the mod. |
 | `Incompatible mods found`, with a line about a **`minecraft`** version range | You downloaded the jar built for a different game version (for example the plain jar on 1.21.8, or the `+1.21.8` jar on 1.21.11). | Delete that jar and use the table in section 1. |

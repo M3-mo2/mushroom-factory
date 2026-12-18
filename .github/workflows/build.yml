@@ -46,9 +46,18 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: warn
 
+      - name: Stage the mod jar for the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p release-assets
+          for f in build/libs/mushroom-factory-*.jar; do
+            case "$f" in *-sources.jar) ;; *) cp "$f" release-assets/ ;; esac
+          done
+          ls -l release-assets
+
       - name: Attach the jar to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/mushroom-factory-*.jar
+          files: release-assets/*.jar
           overwrite_files: true
