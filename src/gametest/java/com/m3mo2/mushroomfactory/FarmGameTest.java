@@ -174,7 +174,7 @@ public class FarmGameTest {
      * Mycelium is in {@code MUSHROOM_GROW_BLOCK}, so vanilla exempts it from the light rule. This is the answer to a
      * farm in daylight, and the test proves the plant path works there rather than only in a dark room.
      */
-    @GameTest(maxTicks = 200)
+    @GameTest(maxTicks = 200, skyAccess = true)
     public void plantsOnMyceliumInDaylightBrightLight(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         BlockPos center = buildBrightPlatform(ctx, player, Blocks.MYCELIUM, -16, 32);
@@ -208,7 +208,7 @@ public class FarmGameTest {
      * Dirt in daylight refuses a mushroom by vanilla rule, and the mod is not allowed to pretend otherwise. What it
      * must do is say why and leave the mushroom in the inventory: the reported bug was silence, not a wrong placement.
      */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = 100, skyAccess = true)
     public void refusesSunlitDirtAndKeepsTheMushroom(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         BlockPos center = buildBrightPlatform(ctx, player, Blocks.DIRT, 0, 48);
@@ -240,7 +240,7 @@ public class FarmGameTest {
      * The regression test for the ordering bug: a plant that cannot happen used to end the cycle, so bone meal was
      * never reached and a bright farm only ever harvested. One cycle must still do growth work here.
      */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = 100, skyAccess = true)
     public void boneMealsWhenThePlantFails(TestContext ctx) {
         ServerPlayerEntity player = ctx.createMockCreativeServerPlayerInWorld();
         BlockPos center = buildBrightPlatform(ctx, player, Blocks.DIRT, 16, 64);
