@@ -48,3 +48,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: build/libs/mushroom-factory-*.jar
+          overwrite_files: true

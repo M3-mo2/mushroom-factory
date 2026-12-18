@@ -2,6 +2,22 @@
 
 All notable changes to Mushroom Factory are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-18
+
+### Fixed
+
+- A cycle that could not plant never tried bone meal, so on sunlit ordinary ground the farm harvested forever and
+  never grew anything. Growth work now happens in the same cycle as a failed plant.
+- The farm says why it cannot plant instead of doing nothing quietly: ordinary ground needs light below 13, so it
+  names mycelium, podzol or shade as the fix.
+- The minimum Fabric Loader is 0.16.0 instead of 0.20.1: nothing in the mod needs a newer loader, and the higher
+  floor refused players who were already running fine.
+
+### Added
+
+- Three game tests: planting on mycelium in full daylight, refusing to consume a mushroom on sunlit ground, and
+  bone meal still being used when planting is impossible.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
