@@ -32,7 +32,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 mesa-utils
 
       - name: Run the game tests (server)
-        run: ./gradlew runGametest --no-daemon --stacktrace
+        run: |
+          # The game-test world is SAVED and reused, and `build` has already run the suite once in this job. A second
+          # run against that saved world reads stale light data: measured on 1.21.8, a bright platform read light 0 and
+          # the test failed for a reason that has nothing to do with the mod. Start the pass from a clean world.
+          rm -rf run/world
+          ./gradlew runGametest --no-daemon --stacktrace
 
       - name: Run the keybind test (real client, real server, real key press)
         env:
