@@ -33,7 +33,7 @@ public final class MushroomFactoryClient implements ClientModInitializer {
                     "key.mushroomfactory.toggle",
                     InputUtil.Type.KEYSYM,
                     GLFW.GLFW_KEY_B,
-                    KeyBinding.Category.MISC));
+                    KeyBinding.MISC_CATEGORY));
 
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 while (toggleKey.wasPressed()) {

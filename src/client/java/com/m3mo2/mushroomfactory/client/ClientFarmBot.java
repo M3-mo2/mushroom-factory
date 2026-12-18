@@ -744,7 +744,7 @@ public final class ClientFarmBot {
         }
 
         Vec3d center = Vec3d.ofCenter(station);
-        Vec3d position = player.getEntityPos();
+        Vec3d position = player.getPos();
         double dx = center.x - position.x;
         double dz = center.z - position.z;
         double distance = Math.sqrt(dx * dx + dz * dz);
@@ -865,7 +865,7 @@ public final class ClientFarmBot {
     }
 
     private static BlockHitResult raycastBlock(ClientPlayerEntity player, BlockPos pos) {
-        if (player.getEntityWorld() instanceof ClientWorld world) {
+        if (player.getWorld() instanceof ClientWorld world) {
             HitResult hit = world.raycast(new RaycastContext(player.getEyePos(), Vec3d.ofCenter(pos),
                     RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
 
@@ -890,7 +890,7 @@ public final class ClientFarmBot {
                 continue;
             }
 
-            double distance = pos.getSquaredDistance(player.getEntityPos());
+            double distance = pos.getSquaredDistance(player.getPos());
             if (distance > reach * reach || distance >= bestDistance || !canSee(player, pos)) {
                 continue;
             }
@@ -913,7 +913,7 @@ public final class ClientFarmBot {
                 continue;
             }
 
-            double distance = Vec3d.ofCenter(pos).squaredDistanceTo(player.getEntityPos());
+            double distance = Vec3d.ofCenter(pos).squaredDistanceTo(player.getPos());
 
             if (distance > range * range || distance >= bestDistance) {
                 continue;
@@ -927,7 +927,7 @@ public final class ClientFarmBot {
     }
 
     private static boolean canSee(ClientPlayerEntity player, BlockPos pos) {
-        if (player.getEntityWorld() instanceof ClientWorld world) {
+        if (player.getWorld() instanceof ClientWorld world) {
             HitResult hit = world.raycast(new RaycastContext(player.getEyePos(), Vec3d.ofCenter(pos),
                     RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
             return hit.getType() == HitResult.Type.BLOCK
@@ -955,7 +955,7 @@ public final class ClientFarmBot {
     }
 
     private static boolean withinReach(ClientPlayerEntity player, BlockPos pos, double reach) {
-        return pos.getSquaredDistance(player.getEntityPos()) <= reach * reach;
+        return pos.getSquaredDistance(player.getPos()) <= reach * reach;
     }
 
     // ---------------------------------------------------------------- acting

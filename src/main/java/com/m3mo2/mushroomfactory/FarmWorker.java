@@ -52,7 +52,7 @@ final class FarmWorker {
     static void step(ServerPlayerEntity player, FarmState state, long ticks) {
         if (player.isSpectator()) return;
 
-        ServerWorld world = (ServerWorld) player.getEntityWorld();
+        ServerWorld world = player.getWorld();
         BlockPos center = player.getBlockPos();
         state.cycles++;
 
