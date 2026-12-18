@@ -1,6 +1,8 @@
+> **Installing?** Step-by-step instructions for the official launcher, Modrinth App, Prism, MultiMC and servers, plus fixes for every startup error: **[docs/INSTALL.md](docs/INSTALL.md)**
+
 # Mushroom Factory
 
-A Fabric mod for **Minecraft Java 1.21.11+** that turns one keypress into a working brown-mushroom farm:
+A Fabric mod for **Minecraft Java 1.21.8 – 1.21.11** that turns one keypress into a working brown-mushroom farm:
 plant → bone-meal → harvest → chest → repaired axe, on a loop, while you stand still.
 
 ## What it actually does
@@ -29,17 +31,19 @@ player does: light levels, growth chances, tool damage, stack sizes.
 
 | | |
 |---|---|
-| Minecraft | Java Edition **1.21.11** or newer 1.21.x |
-| Loader | Fabric Loader 0.20.1+ |
-| Dependency | [Fabric API](https://modrinth.com/mod/fabric-api) 0.141.7+1.21.11 |
+| Minecraft | Java Edition **1.21.8, 1.21.9, 1.21.10 or 1.21.11** — one jar per version |
+| Loader | Fabric Loader **0.16.0+** |
+| Dependency | [Fabric API](https://modrinth.com/mod/fabric-api) matching your game version (0.141.7+1.21.11 for 1.21.11) |
 | Java | 21+ to run the game, 25 to build (Gradle/Loom) |
 
 Server and client install the same jar. The automation is server-side; the key is client-side.
 
 ## Install
 
-1. Install Fabric Loader for 1.21.11 and put `fabric-api` in `mods/`.
-2. Drop `mushroom-factory-1.1.0.jar` into `mods/`.
+1. Install Fabric Loader for your game version and put the matching `fabric-api` in `mods/`.
+2. Drop the jar for that version into `mods/`: `mushroom-factory-1.1.2.jar` (1.21.11) or
+   `mushroom-factory-1.1.2+<version>.jar` (1.21.8 – 1.21.10). The full table is in
+   [docs/INSTALL.md](docs/INSTALL.md).
 3. Launch, open **Options → Controls → Key Binds → Miscellaneous** and confirm **Mushroom Farm (on/off)**
    is bound to **B** (rebind it if B is taken).
 
@@ -101,8 +105,9 @@ Client-only mode has the limits of a human body and a vanilla client:
 
 ## Verified, not assumed
 
-The repo ships four **game tests** of its own that run inside a real Minecraft server (`./gradlew runGametest`), and they
-pass on 1.21.11:
+The repo ships **ten** game tests of its own (server tests plus a real client keybind test) that run on CI the same
+way they run in a real game (`./gradlew runGametest`, `./gradlew runClientGameTest`), and they pass on **every**
+supported version — 1.21.8, 1.21.9, 1.21.10 and 1.21.11:
 
 | Test | What it proves |
 |---|---|
@@ -127,7 +132,7 @@ The mod also boots on a dedicated server (`gradle runServer`) and answers `/mf h
 # JDK 25 for Gradle/Loom, JDK 21 toolchain for the mod itself
 export JAVA_HOME=/path/to/jdk-25
 gradle build
-# -> build/libs/mushroom-factory-1.1.0.jar
+# -> build/libs/mushroom-factory-1.1.2.jar
 ```
 
 Versions live in `gradle.properties` (`minecraft_version`, `yarn_mappings`, `loader_version`, `fabric_version`).
