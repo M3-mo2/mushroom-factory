@@ -1,3 +1,5 @@
+> **Installing?** Step-by-step instructions for the official launcher, Modrinth App, Prism, MultiMC and servers, plus fixes for every startup error: **[docs/INSTALL.md](docs/INSTALL.md)**
+
 # Mushroom Factory
 
 A Fabric mod for **Minecraft Java 1.21.11+** that turns one keypress into a working brown-mushroom farm:
