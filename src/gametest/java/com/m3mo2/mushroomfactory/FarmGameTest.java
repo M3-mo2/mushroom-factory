@@ -137,6 +137,29 @@ public class FarmGameTest {
         return center;
     }
 
+    /**
+     * Runs {@code ready} once block light at {@code pos} has settled at 13 or more. The light engine runs on its own
+     * threads, so reading it at a fixed tick is a race: on a loaded CI machine the platform can still read light 0 at
+     * tick 5 (seen on 1.21.8). Poll every 5 ticks up to tick 80 and fail loudly if it never lights.
+     */
+    private static void awaitBright(TestContext ctx, ServerWorld world, BlockPos pos, Runnable ready) {
+        awaitBright(ctx, world, pos, 5L, ready);
+    }
+
+    private static void awaitBright(TestContext ctx, ServerWorld world, BlockPos pos, long tick, Runnable ready) {
+        ctx.runAtTick(tick, () -> {
+            int light = world.getLightLevel(pos);
+            if (light >= 13) {
+                ready.run();
+            } else if (tick >= 80L) {
+                ctx.assertTrue(false, Text.literal("the platform is not bright (light " + light + ") even at tick " + tick
+                        + ", so the light rule is not being tested"));
+            } else {
+                awaitBright(ctx, world, pos, tick + 5L, ready);
+            }
+        });
+    }
+
     private static int count(ServerPlayerEntity player, Item item) {
         int n = 0;
         for (int slot = 0; slot < net.minecraft.entity.player.PlayerInventory.MAIN_SIZE; slot++) {
@@ -164,12 +187,10 @@ public class FarmGameTest {
         state.autoRepair = false;
         state.autoDeposit = false;
 
-        // The light engine settles one tick after the floor is built; reading it on tick 0 returns a stale value.
-        ctx.runAtTick(5L, () -> {
+        awaitBright(ctx, world, center.up(), () -> {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, Text.literal("the platform is not bright (light " + light + "), so the light rule is not being tested"));
 
             FarmWorker.step(player, state, 100L);
 
@@ -200,11 +221,10 @@ public class FarmGameTest {
         state.autoRepair = false;
         state.autoDeposit = false;
 
-        ctx.runAtTick(5L, () -> {
+        awaitBright(ctx, world, center.up(), () -> {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, Text.literal("the dirt is not bright (light " + light + "), so the refusal cannot happen"));
 
             long messageBefore = state.lastMessageTick;
             FarmWorker.step(player, state, 100L);
@@ -236,11 +256,10 @@ public class FarmGameTest {
         state.autoRepair = false;
         state.autoDeposit = false;
 
-        ctx.runAtTick(5L, () -> {
+        awaitBright(ctx, world, center.up(), () -> {
             ctx.assertTrue(player.getBlockPos().equals(center.up()), Text.literal("the mock player did not move onto the platform (at "
                     + player.getBlockPos().toShortString() + ", platform at " + center.toShortString() + ")"));
             int light = world.getLightLevel(center.up());
-            ctx.assertTrue(light >= 13, Text.literal("the dirt is not bright (light " + light + "), so planting would not fail"));
 
             world.setBlockState(mushroom, Blocks.BROWN_MUSHROOM.getDefaultState());
             world.setBlockState(mushroom.up(), Blocks.AIR.getDefaultState());
